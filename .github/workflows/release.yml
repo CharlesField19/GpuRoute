@@ -1,0 +1,101 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ github.event.inputs.version }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          $num = $tag.TrimStart("v")
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "num=$num" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build single-file EXE
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed `
+            --name "GpuRoute-${{ steps.ver.outputs.tag }}-win64" `
+            --icon "assets\icon.ico" `
+            --add-data "assets;assets" `
+            --hidden-import=PySide6.QtSvg `
+            main.py
+        shell: pwsh
+
+      - name: Build portable folder ZIP
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed `
+            --name "GpuRoute" `
+            --icon "assets\icon.ico" `
+            --add-data "assets;assets" `
+            --hidden-import=PySide6.QtSvg `
+            main.py
+          Compress-Archive -Path "dist\GpuRoute" -DestinationPath "dist\GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip" -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows Installer (Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.num }}" "/DOutputBaseFilename=GpuRoute-${{ steps.ver.outputs.tag }}-Setup" "installer\GpuRoute.iss"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "GpuRoute ${{ steps.ver.outputs.tag }}"
+          body: |
+            ## 下载 / Downloads
+
+            - `GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe` — 单文件便携版 / Portable single-file build
+            - `GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip` — 便携目录版 / Portable folder build
+            - `GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe` — Windows 安装程序 / Windows installer
+
+            ## 使用 / Usage
+
+            中文：下载并运行你选择的版本。安装程序支持创建桌面快捷方式。
+
+            English: Download and run the build of your choice. The installer can create a desktop shortcut.
+
+            更多信息 / More information: [README](https://github.com/${{ github.repository }}/blob/main/README.md)
+          files: |
+            dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe
+            dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip
+            dist/GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe
