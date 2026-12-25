@@ -1,0 +1,108 @@
+# Task 1 — domain and persistence
+
+## Scope and integration
+
+- Base: `7504e5649bb045deb1c2d38ec277614e4e2eb745`, isolated `rewrite/1.1.0`.
+- Implemented `src/lib.rs`, `src/domain.rs`, `src/preferences.rs`, `src/settings.rs`, and `src/platform/atomic_file.rs` only, plus this report. Existing Cargo dependencies suffice; no manifest/lock changes.
+- `src/main.rs`, `src/platform/mod.rs`, font/renderer/probe code, Python baseline, packaging, releases, and migration plan are unchanged. The existing binary remains a renderer probe; it does not implicitly load this service or touch real preferences/configuration.
+- The approved `<150 MiB` amendment remains in force. This task makes no new memory/performance/full-product acceptance claim.
+
+## Public API for later native/UI tasks
+
+All three core modules forbid unsafe code and have no GUI imports. `lib.rs` loads the small private atomic adapter directly with a path attribute, so the existing binary's platform module does not need changing.
+
+### Domain
+
+```rust
+enum PreferenceMode { Default, PowerSaving, HighPerformance, Specific(String) }
+struct Preference { mode: PreferenceMode, extra_flags: BTreeMap<String, String>, raw: String }
+Preference::parse(raw: &str) -> Preference
+Preference::build(mode: &PreferenceMode, flags: &BTreeMap<String, String>) -> Result<String, String>
+is_full_adapter_id(id: &str) -> bool
+
+enum AppTarget { FilePath(String), ApplicationId(String) }
+AppTarget::storage_name(&self) -> &str
+AppTarget::identity(&self) -> AppIdentity
+normalize_windows_path(path: &str) -> NormalizedPath
+is_directory_prefix(directory: &str, path: &str) -> bool
+deduplicate_apps(apps: Vec<AppEntry>) -> (Vec<AppEntry>, usize)
+```
+
+`AppEntry` retains name, typed target, publisher, version, discovery source, approximate MiB size, complete preference, and running state. `GpuAdapter` retains name, full adapter ID, vendor/role, VRAM, driver and PNP identifiers. The scanner should use **the same** `AppTarget::identity` / `normalize_windows_path` helpers, not its own basename/string-prefix logic.
+
+Path identities handle lexical slash/case/dot/parent aliases, drive-relative versus drive-rooted anchors, UNC server/share anchors, and extended drive/UNC prefixes without filesystem access. Store application IDs occupy a separate identity namespace. Unicode names/paths remain intact apart from lowercase path comparison. Source priorities mirror the baseline: graphics/store 3, registry/Steam 2, shortcut/other 1, folder 0. Assignment wins first, then source and finite nonnegative size; display ordering is assigned-first and name/path deterministic.
+
+Parsing retains unknown key/value flags and unavailable/legacy specific IDs. As in Python, power/high preference values take precedence over a stale legacy SpecificAdapter; the modern specific sentinel selects it. New specific assignments require exactly 4/4/8 hex groups, normalize the ID to uppercase, and strip old GPU fields. Duplicate keys remain last-wins, matching the baseline; non-key/value tokens are not invented as flags.
+
+### Preference storage/service
+
+```rust
+trait PreferenceStore: Send {
+    fn enumerate(&self) -> Result<Vec<(AppTarget, String)>, StoreError>;
+    fn read(&self, target: &AppTarget) -> Result<Option<String>, StoreError>;
+    fn write(&mut self, target: &AppTarget, value: &str) -> Result<(), StoreError>;
+    fn delete(&mut self, target: &AppTarget) -> Result<(), StoreError>;
+}
+PreferenceService::new(store: S) -> PreferenceService<S>
+PreferenceService::assign(&mut self, entry: &mut AppEntry, mode: PreferenceMode) -> Result<(), StoreError>
+PreferenceService::delete_entry(&mut self, entry: &mut AppEntry) -> Result<(), StoreError>
+PreferenceService::cleanup_missing(&mut self, entries: &mut Vec<AppEntry>, classify: impl FnMut(&AppTarget) -> PathAccess) -> CleanupReport
+```
+
+`StoreError` exposes operation/message, implements Error/Display. The native adapter must distinguish absent values from read errors, surface incomplete enumeration as an error, and make missing-value deletion idempotent. `MemoryStore::default()` is a Send-capable demo/test implementation with full normalized path identity. The service exposes its owned `store` for adapter integration/injection.
+
+Assignment reads storage immediately before constructing a new value; cached flags never override externally changed/deleted flags. Default deletes the entire value only when current extra flags are empty. Explicit full deletion clears all preference state. Models commit only after successful storage operations. Cleanup invokes classification immediately before each eligible filesystem record's deletion, removes successful records only, and reports failed/skipped records. Present/permission/offline/unknown/store IDs cannot be auto-removed. Later native code owns the actual access/volume checks.
+
+### Configuration
+
+```rust
+AppSettings::default() -> AppSettings
+AppSettings::from_json(value: serde_json::Value) -> (AppSettings, Vec<String>)
+AppSettings::to_json(&self) -> serde_json::Value
+config_path(appdata: &Path, override_dir: Option<&Path>, mode: ConfigMode) -> PathBuf
+resolve_config_path(mode: ConfigMode) -> io::Result<PathBuf>
+ConfigService::load(path: impl Into<PathBuf>) -> io::Result<ConfigService>
+ConfigService::load_with_replacer(path: impl Into<PathBuf>, replacer: Box<dyn AtomicReplace>) -> io::Result<ConfigService>
+ConfigService::settings(&self) -> &AppSettings
+ConfigService::diagnostics(&self) -> &[String]
+ConfigService::backup_path(&self) -> Option<&Path>
+ConfigService::path(&self) -> &Path
+ConfigService::save(&mut self, candidate: &AppSettings) -> io::Result<()>
+```
+
+`ConfigMode::default()` is Preview: `%APPDATA%/GpuRoute-preview/1.1.0/settings.json`. Live is explicit and selects `%APPDATA%/GpuRoute/settings.json`; `GPUROUTE_CONFIG_DIR` overrides either. Tests use pure location selection, never environment mutation or production-path resolution. Loading requires an explicit path and never writes.
+
+Field-wise normalization preserves valid neighbors and unknown JSON fields. Scale 80–150/default100, font11–20/default13; language system/zh_CN/en_US; theme system/light/dark; UI/mono font defaults Segoe UI Variable Text/Cascadia Mono; animation system/on/off; hardware acceleration defaults true and requires a real bool. Scale/font accept signed decimal integer strings; finite numeric values truncate then clamp. Fractional/exponent strings are rejected rather than broadening Python int conversion. Historical navigation/window-animation/sparkline fields remain data; sparkline accepts only numeric 0/15/30/60, not a string or truncated fraction. Nonempty render-GPU strings are retained, including unavailable IDs, matching baseline normalization; native adapter availability belongs to later renderer integration. Numeric booleans/nonfinite values are rejected. Save merges retained unknown fields even when an editor submits a newly constructed candidate.
+
+Schema version is `schema_version: 1`; future schemas are read with diagnostics but cannot be downgraded by saving. Older, corrupt, invalid-structure, or normalized-invalid documents retain their exact original bytes until an actual save; that save first creates a unique synced `settings.pre-v1.*.bak`. Corrupt-load diagnostics make the original/backup-pending state explicit. Subsequent current-version loads do not repeat legacy migration. Completed backups survive failed replacements; partial backups and owned temporary files are cleaned up. Backup errors stop saving before replacement.
+
+`AtomicReplace: Send + Sync` exposes `replace(source, destination) -> io::Result<()>`, plus default `persist_backup(&mut File, &[u8]) -> io::Result<()>` for backup-failure injection. Implementations must preserve destination on error. Production `NativeAtomicReplace` delegates to the single unsafe boundary in `src/platform/atomic_file.rs`: windows-rs `MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH)`, same-directory/same-volume, UTF-16/NUL validated, no remove-then-rename or copy fallback. New destination creation uses the same path. Temporary contents are written, flushed, synced, and closed before replacement. Core model/settings commit follows successful replacement only; UI should apply runtime settings only after successful save.
+
+## Behavioral grounding / documentation
+
+Inspected `core/models.py`, `core/gpu_manager.py`, `core/settings.py`, scanner deduplication and corresponding Python tests, plus `docs/rust-behavior-parity.md` and the approved memory amendment. Context7 was consulted for serde_json Value/map/serialization and windows-rs MoveFileExW. Context7 did not guarantee the Windows result matched 0.58.0; actual compilation/tests use the existing pinned 0.58.0 dependency.
+
+## Validation evidence
+
+Verified on Windows x64 with the existing pinned dependencies and `RUSTUP_TOOLCHAIN=stable` / process-local `%USERPROFILE%/.cargo/bin` PATH:
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt` and final `cargo fmt --check` | Pass |
+| `cargo test --lib` | **20 passed, 0 failed**; final warm compile 1.07s, tests 0.02s |
+| `cargo clippy --lib -- -D warnings` | Pass, no warnings; final warm check 0.38s |
+
+The initial cold test build completed in 40.26s and the cold Clippy dependency check in 21.00s; long-capable runs were launched in tool background with explicit 360000ms budgets and automatic completion notifications, no polling. The final warm validation used an explicit 90000ms budget.
+
+Regression coverage includes all four preference modes/unknown flags/legacy and unavailable adapters, strict specific validation, stale-token removal, authoritative current flags and external deletion, read/write/reset/delete rollback, full deletion versus GPU reset, normalized memory-store identities and enumeration errors, per-record failed cleanup with current classification, same-basename path preservation, aliases/UNC/Unicode/anchor/prefix boundaries, assignment/source/size dedup precedence, field-wise settings recovery/ranges/invalid numeric types, preview/live/override isolation, Unicode/unknown-field roundtrip and editor preservation, one-time versioned migration, malformed/invalid UTF-8/invalid-structure recovery, backup-sync failure, injected replacement failure, stale-writer/read failure, and future-schema protection.
+
+Both **actual Windows native replacement success** and **actual Windows sharing-denial failure** were exercised against isolated temp files. The denial test permits reads but denies FILE_SHARE_DELETE, verifies the old file/model and cleaned temp, then unlocks and retries successfully with a single recovery backup. Every preference test uses MemoryStore/FaultStore only; every configuration I/O test uses a newly allocated `%TEMP%/opencode/gpuroute-core-test.*.dir` directory. No test resolves production config paths or reads/writes UserGpuPreferences; no process environment is mutated by tests.
+
+## Limits and follow-up obligations
+
+- No production registry adapter, scanner, UI, renderer application, or native GPU enumeration is implemented by this task. There is deliberately no real UserGpuPreferences operation anywhere in the tests.
+- Lexical normalization does not resolve reparse points, 8.3 aliases, NT device paths, per-directory case-sensitive filesystem behavior, or every Win32 Unicode collation corner. Later scanner code must not recurse through reparse points or treat lexical identity as a security containment proof.
+- Read-before-write preferences are not atomic cross-process read/modify/write transactions. Another process can race the read; native/UI tasks must not claim otherwise.
+- Configuration rejects a detected stale on-disk snapshot, but another writer can still race after comparison. Same-volume atomic namespace replacement plus synced contents/backups is not a universal crash/power-loss/network-filesystem durability guarantee; no cross-process lock/journal is claimed.
+- Filesystem permission failures during owned-temp cleanup are best-effort; complete recovery backups are intentionally retained. Unknown settings keys are preserved, not silently deleted by an older editor.
+- No full-application memory, size, performance, Windows10/11 clean-machine, screenshot, installer, or release acceptance claim follows. Nothing was pushed, tagged, merged or published.
