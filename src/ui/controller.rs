@@ -180,6 +180,20 @@ impl Controller {
         }
         match result {
             Ok(result) => {
+                if self.mode == Mode::Preview {
+                    let Store::Mock { memory, .. } = &mut self.service.store else {
+                        self.error = Some("Preview mode requires isolated memory storage".into());
+                        return;
+                    };
+                    for app in &result.apps {
+                        if !app.preference.raw.is_empty() {
+                            if let Err(error) = memory.write(&app.target, &app.preference.raw) {
+                                self.error = Some(error.to_string());
+                                return;
+                            }
+                        }
+                    }
+                }
                 self.apps = result.apps;
                 self.warnings = result
                     .warnings
@@ -623,5 +637,61 @@ mod tests {
             parse_json_preserving_objects(&serde_json::to_vec(&c.settings.to_json()).unwrap())
                 .unwrap();
         assert_eq!(roundtrip["n"].to_string(), "18446744073709551617");
+    }
+
+    #[test]
+    fn first_preview_scan_seeds_controller_store_before_assignments() {
+        let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
+        let mut app = AppEntry::new(
+            "Preview app",
+            AppTarget::FilePath(r"C:\Preview\app.exe".into()),
+        );
+        app.preference = Preference::parse("GpuPreference=2;AutoHDR=1;FutureFlag=keep;");
+        let key = app.target.identity();
+        c.begin();
+        c.complete(Tagged {
+            job_id: c.job_id,
+            value: Ok(ScanResult {
+                apps: vec![app],
+                warnings: vec![],
+                omitted_warnings: 0,
+                duplicates_removed: 0,
+            }),
+        });
+
+        c.assign(&key, PreferenceMode::HighPerformance);
+
+        assert_eq!(c.apps[0].preference.mode, PreferenceMode::HighPerformance);
+        assert_eq!(c.apps[0].preference.extra_flags["AutoHDR"], "1");
+        assert_eq!(c.apps[0].preference.extra_flags["FutureFlag"], "keep");
+    }
+
+    #[test]
+    fn preview_sync_never_writes_through_a_native_store() {
+        let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
+        c.service.store =
+            Store::Native(gpuroute::windows::registry::NativePreferenceStore::read_only());
+        let id = c.begin().unwrap();
+        let mut app = AppEntry::new(
+            "Preview app",
+            AppTarget::FilePath(r"C:\Preview\app.exe".into()),
+        );
+        app.preference = Preference::parse("FutureFlag=keep;");
+
+        c.complete(Tagged {
+            job_id: id,
+            value: Ok(ScanResult {
+                apps: vec![app],
+                warnings: vec![],
+                omitted_warnings: 0,
+                duplicates_removed: 0,
+            }),
+        });
+
+        assert!(c.apps.is_empty());
+        assert!(c
+            .error
+            .as_deref()
+            .is_some_and(|e| e.contains("isolated memory")));
     }
 }

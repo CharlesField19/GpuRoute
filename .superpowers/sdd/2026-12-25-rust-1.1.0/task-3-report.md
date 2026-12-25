@@ -51,4 +51,17 @@ No live preference writes, production configuration writes, real app launches, E
 
 Still needs external resources/manual acceptance: Windows 10, clean-machine runtime/prerequisite compatibility, multi-GPU adapter selection and full-ID routing on another topology, installer behavior, real interactive user actions in explicit live mode, and actual GPU memory allocation. The host is Windows 11 Pro 10.0.26200 x64, Intel i5-12400F/12 logical processors, NVIDIA Quadro P1000 plus Microsoft Basic Render Driver. Results are not generalized to other systems. The configured default `Segoe UI Variable Text` is not installed on this host; the app correctly reports that and loads actual `Segoe UI` plus `Cascadia Mono`. External acceptance and font availability remain concerns, not waived gates.
 
-No user preference/configuration files or personal-path evidence are included in this report. Controller review remains the next workflow gate.
+No user preference/configuration files or personal-path evidence are included in this report. The controller review and its preview-state correction are recorded below.
+
+## Controller review and preview-state fix
+
+Controller review found that the first mock scan seeded a temporary `MemoryStore` owned by the scan worker, while UI assignments use a separate controller-owned `MemoryStore`. Thus a first assignment after initial preview scan could discard unknown preference flags. On successful preview completion, non-empty scanned preference records are now copied into the controller's isolated memory store before the list is committed. The sync path explicitly refuses a non-memory store, so a Preview/Native capability mismatch cannot reach native writes. Added regressions verify first-assignment preservation of `AutoHDR` and another unknown flag, and fail-closed behavior with a native read-only store. This issue was limited to preview state; production live-mode service already reads authoritative storage.
+
+Final source validation after this fix:
+
+- `cargo fmt`; `cargo test --all-targets`: 58 library passed, 1 manual native-discovery test ignored, 18 UI/platform passed; strict all-target Clippy passed.
+- Release EXE re-built and exact-build `artifacts/task-3-verify.ps1` rerun to ignored `artifacts/task-3-final5/`. 10/10 hardware (NVIDIA Quadro P1000 / DiscreteGpu) and 10/10 CPU/WARP (Microsoft Basic Render Driver / Cpu) actual-window scenarios passed; 100/1000/5000/10000 demo sizes, read-only native settings view, screenshot capture and safe close passed. Chinese/dark and English/light screenshots inspected.
+- Exact final EXE: 8,540,160 bytes, runtime total 8,540,160 bytes, SHA-256 `64D37E72F04CD8C9DC42B115973EA68DAB07BD86B04EDD68AAB23683993C74EA`; size gates pass. Exact-build 10-second idle observation maximum private commit: 147.93 MiB hardware and 125.10 MiB CPU/WARP. Hardware passes the approved <150 MiB target with narrow headroom; this single host/sample set is not a cross-machine guarantee. GPU memory remains unmeasured.
+- Final CPU/controller measurements are in `artifacts/task-3-final5/summary.json`; they remain explicitly not input-to-present latency. Windows 10, clean machine, other GPU topology, installer, and interactive live actions still need external acceptance. The configured default UI font remains unavailable on this host and correctly falls back to installed Segoe UI/Cascadia Mono.
+
+The earlier Task3 commit `f066c2f` contains the initial UI integration. The preview-state correction and this final evidence update are pending their own local commit; no push/merge/tag/release was performed.
