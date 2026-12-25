@@ -102,6 +102,10 @@ jobs:
           Write-Host "Inno Setup compiler: $iscc"
           Get-Item -LiteralPath $iscc | Select-Object FullName, Length, LastWriteTime
           Write-Host "Installer source files:"
+          $languageFile = Join-Path $env:GITHUB_WORKSPACE "installer\Languages\ChineseSimplified.isl"
+          if (-not (Test-Path -LiteralPath $languageFile -PathType Leaf)) {
+            throw "Simplified Chinese Inno Setup language file not found: $languageFile"
+          }
           $appExe = Join-Path $env:GITHUB_WORKSPACE "dist\GpuRoute\GpuRoute.exe"
           if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
             throw "Portable application executable not found: $appExe"
