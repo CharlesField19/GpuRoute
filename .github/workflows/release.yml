@@ -74,7 +74,18 @@ jobs:
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler not found: $iscc"
+          }
+          Write-Host "Inno Setup compiler: $iscc"
+          & $iscc /? | Select-Object -First 3
+          Write-Host "Installer source files:"
+          Get-ChildItem -Path "dist\GpuRoute" -Recurse -File | Select-Object FullName, Length
+          Write-Host "Compiling installer script: installer\GpuRoute.iss"
           & $iscc "/DAppVersion=${{ steps.ver.outputs.num }}" "/DOutputBaseFilename=GpuRoute-${{ steps.ver.outputs.tag }}-Setup" "installer\GpuRoute.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          }
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
