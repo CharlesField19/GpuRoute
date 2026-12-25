@@ -129,3 +129,46 @@ All commands used process-local `%USERPROFILE%/.cargo/bin` PATH and `RUSTUP_TOOL
 3. `git diff --check`: pass before staging; final staged whitespace/ownership check performed before commit.
 
 Every added I/O test remains confined to newly-created test directories under `%TEMP%/opencode`; cleanup tests use in-memory injected stores only. No real preferences/config paths were read/written and no tests mutated environment variables. Only `Cargo.toml`, owned settings/preferences/platform-adapter files, and this report change in this fix. Existing cross-process/concurrency, reparse-point/lexical identity, cleanup best-effort, and complete-product acceptance limitations above remain; no new publication or release claim.
+
+## Fix round 2 — literal JSON objects versus private serde markers
+
+Base: `99ed9c46be1dfab4654bcec82679e9ec68d8cbdd`. The round-1 precise-number fix remains; this round fixes the additional object-shape collision at the byte-parsing boundary.
+
+### Representation and boundary
+
+- Confirmed the reviewer's reproduction: generic `serde_json::from_slice::<Value>` with arbitrary_precision converts a literal `{"$serde_json::private::Number":"123"}` object into the number `123`. Invalid marker strings can instead cause configuration recovery/defaults. Neither behavior satisfies unknown-field retention.
+- Consulted Context7 for serde_json RawValue/raw_value APIs and json-syntax before adding/using new features/APIs. Tried a borrowed RawValue container boundary, but tests additionally exposed serde_json 1.0.157's explicit rejection of first-key `$serde_json::private::RawValue` objects (`unsupported nesting of RawValue`, installed `src/de.rs:1395–1397`). That implementation was **removed**, not accepted as a warning-only recovery or marker-key rejection. Final serde_json features remain arbitrary_precision only; raw_value is not enabled.
+- Added pinned `json-syntax = "=0.13.1"`, default features disabled. Context7 supplied the parser/lexical-number model; version-specific docs.rs documentation confirmed the renamed `JsonValue`/`JsonParse` APIs, and actual compiler feedback confirmed object iteration yields `(key, value)` tuples. This maintained strict JSON parser distinguishes literal objects from lexical numbers without Serde's private tagged-map convention. No custom full JSON parser, private-token key escaping, dependency fork, or post-corruption heuristic was introduced.
+- New public boundary: `settings::parse_json_preserving_objects(bytes: &[u8]) -> io::Result<serde_json::Value>`. It parses the complete document with json-syntax, constructs explicit serde_json Object/Array/String/Bool/Null nodes, and passes **only numeric literal text** to serde_json's precise numeric parser. The editable public tree remains `serde_json::Value`; all object keys, including both marker names, are ordinary user keys. ConfigService loads exclusively through this boundary. Save serializes the constructed tree directly without generic Value deserialization.
+- A small pre-parse **resource guard**, not a grammar parser, counts containers outside quoted strings and caps nesting at 128 before constructing/dropping a recursive tree. JSON grammar, UTF-8, matching delimiters, string escape validation, and numeric validation are delegated to json-syntax. Tests exercise escaped quotes/backslashes and hundreds of literal brackets inside strings, the accepted 128 boundary, rejected 129 boundary, and 10000 nested arrays rejected before tree construction. Duplicate keys remain last-wins, matching the original editable-model behavior.
+
+### Public AppSettings contract
+
+`AppSettings::from_json(Value)` and `to_json() -> Value` keep their signatures. They operate directly on an already constructed tree without deserializing unknown objects again. Their rustdoc now explicitly says that unknown numeric/object preservation at the **byte input** boundary requires `parse_json_preserving_objects`; neither function can infer or repair corruption that another caller has already introduced by deserializing bytes through a generic Value visitor. Safe flow:
+
+```rust
+let value = settings::parse_json_preserving_objects(bytes)?;
+let (settings, warnings) = settings::AppSettings::from_json(value);
+let bytes = serde_json::to_vec_pretty(&settings.to_json())?;
+```
+
+Reparse such bytes through the same safe boundary, not generic `from_slice::<Value>`. Direct Value-tree use remains supported and is tested with literal marker keys. Formatting/object-key ordering are not promised; precise number literals and unknown object structure are retained. The parser bound is explicit; excessive nesting follows existing diagnostic/original-preserving recovery rules, not marker-specific rejection.
+
+### Added regression evidence
+
+1. `unrelated_edits_preserve_marker_objects_current_and_legacy`: ten payload shapes across **both** current and legacy documents, at direct unknown fields, nested arrays, and nested objects. Includes numeric-string marker, invalid/empty strings, numeric/null/object marker values, multiple keys with marker first and last, and RawValue-marker strings containing JSON text or invalid JSON. Each unrelated theme edit/reload must retain exact object/value structure and a neighboring oversized integer; current schema has no warning/unnecessary backup, while legacy backup matches exact original bytes.
+2. `public_json_boundary_and_value_contract_preserve_literal_shapes`: escaped marker-key spelling, root marker objects, RawValue marker with invalid-JSON string, nested strings/arrays/null/bool, high-precision decimal, manual Value-tree normalization, and direct serialization/safe-boundary roundtrip.
+3. `json_boundary_validates_syntax_and_bounds_nesting`: malformed/trailing JSON, invalid numbers and UTF-8, primitive values including oversized integer, bounded nesting, brackets/escapes within strings, and duplicate-key semantics.
+
+The earlier **25 tests remain passing**, including exact current/legacy numeric literals, bounded known numeric normalization, mixed cleanup, Unicode/>300-unit native Windows destinations, actual sharing-denial replacement/retry, exact recovery backups, and storage/model rollback.
+
+### Commands/results and scope
+
+All commands used process-local `%USERPROFILE%/.cargo/bin` PATH and `RUSTUP_TOOLCHAIN=stable` on this Windows worktree; test I/O remains isolated under `%TEMP%/opencode`, without production preferences/config paths or test environment mutation.
+
+- Red reproduction: `cargo test --lib unrelated_edits_preserve_marker_objects_current_and_legacy` — **failed as expected**, observed Number(123) versus the literal Object; explicit 90000ms timeout.
+- Intermediate RawValue implementation: full library run — 26 passed / 2 failed on RawValue-marker literal cases, so the approach was discarded. Initial json-syntax integration also exposed an object-iterator API mismatch at compile time, corrected using the installed API. Neither intermediate implementation is claimed as passing.
+- Final `cargo fmt`, `cargo test --lib`, `cargo clippy --lib -- -D warnings`, `cargo fmt --check` — **PASS, 28 tests passed / 0 failed**, no Clippy warnings. Test compile 1.47s, execution 0.15s; Clippy 1.56s. Background run had explicit 360000ms timeout and automatic completion, no polling.
+- `git diff --check` — pass; lockfile inspected: 20 added packages for the syntax-parser graph, no existing pinned dependency version upgrades. Only Cargo.toml, Cargo.lock, owned src/settings.rs, and this report change in round 2.
+
+Tradeoff: a dedicated maintained syntax parser and transient syntax tree/code map add dependency/build and load-allocation cost. Default serde integration is disabled; the public settings model is unchanged. Full-product size/memory/performance gates still require measurement when integrated; none are raised or claimed satisfied here. Existing concurrency and native integration limits above remain unchanged. Ready for the controller's fresh scoped rereview; no reviewer/subagents were spawned and nothing was pushed, merged, tagged, or published.

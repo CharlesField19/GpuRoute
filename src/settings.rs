@@ -12,6 +12,78 @@ pub const CURRENT_SCHEMA_VERSION: u64 = 1;
 pub const DEFAULT_UI_FONT: &str = "Segoe UI Variable Text";
 pub const DEFAULT_MONO_FONT: &str = "Cascadia Mono";
 
+/// Parse JSON bytes without interpreting literal object keys as serde's private
+/// number/raw-value markers. Use this boundary for configuration input, not
+/// `serde_json::from_slice::<Value>`, which can change such objects' shape.
+///
+/// json-syntax parses JSON into a literal syntax tree without serde's tagged-map
+/// convention. Containers/strings are converted directly; only numeric literals
+/// pass through serde_json's number parser, retaining exact precision. Conversion
+/// is bounded to 128 containers; duplicate keys are last-wins, as before.
+/// Formatting/key order is not retained by the editable model.
+pub fn parse_json_preserving_objects(bytes: &[u8]) -> io::Result<Value> {
+    use json_syntax::{JsonParse, JsonValue};
+
+    // Resource guard only, not a JSON grammar/parser: count container delimiters
+    // outside quoted strings before constructing a recursive syntax tree. Syntax,
+    // matching brackets, escapes, UTF-8 and numeric validation remain the library's
+    // job. Bounding before parsing also bounds tree cleanup on invalid deep input.
+    let (mut depth, mut quoted, mut escaped) = (0usize, false, false);
+    for &byte in bytes {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                quoted = false;
+            }
+        } else {
+            match byte {
+                b'"' => quoted = true,
+                b'{' | b'[' => {
+                    depth += 1;
+                    if depth > 128 {
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "configuration nesting exceeds 128 containers",
+                        ));
+                    }
+                }
+                b'}' | b']' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+    }
+
+    fn convert(value: &JsonValue) -> io::Result<Value> {
+        match value {
+            JsonValue::Object(children) => {
+                let mut fields = Map::new();
+                for (key, child) in children.iter() {
+                    fields.insert(key.to_string(), convert(child)?);
+                }
+                Ok(Value::Object(fields))
+            }
+            JsonValue::Array(children) => {
+                let mut values = Vec::with_capacity(children.len());
+                for child in children {
+                    values.push(convert(child)?);
+                }
+                Ok(Value::Array(values))
+            }
+            JsonValue::Number(number) => Ok(serde_json::from_str(number.as_str())?),
+            JsonValue::String(string) => Ok(Value::String(string.to_string())),
+            JsonValue::Boolean(boolean) => Ok(Value::Bool(*boolean)),
+            JsonValue::Null => Ok(Value::Null),
+        }
+    }
+
+    let (value, _) = JsonValue::parse_slice(bytes)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error.to_string()))?;
+    convert(&value)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppSettings {
     pub language: String,
@@ -55,6 +127,9 @@ impl AppSettings {
     /// Normalize independently so a bad field never discards valid neighbors.
     /// Booleans are not numbers. Like Python int(), finite numeric values truncate,
     /// but numeric strings must contain a signed decimal integer, not a fraction.
+    /// Accepts an already constructed Value without deserializing it again. For
+    /// JSON bytes use parse_json_preserving_objects first: corruption introduced
+    /// by another Value deserializer cannot be inferred or repaired here.
     pub fn from_json(value: Value) -> (Self, Vec<String>) {
         let Value::Object(mut fields) = value else {
             return (
@@ -198,6 +273,9 @@ impl AppSettings {
         )
     }
 
+    /// Builds an editable JSON tree, retaining unknown objects and precise numbers.
+    /// Serialize it directly, or reparse its bytes with parse_json_preserving_objects;
+    /// a generic Value deserializer may interpret private-marker object keys.
     pub fn to_json(&self) -> Value {
         let mut fields = self.unknown_fields.clone();
         let known = json!({
@@ -342,7 +420,7 @@ impl ConfigService {
         let mut needs_backup = false;
         let (settings, mut diagnostics) = match &original {
             None => (AppSettings::default(), Vec::new()),
-            Some(bytes) => match serde_json::from_slice::<Value>(bytes) {
+            Some(bytes) => match parse_json_preserving_objects(bytes) {
                 Ok(value) => {
                     source_version = value
                         .get("schema_version")
@@ -937,5 +1015,176 @@ mod tests {
                 .extension()
                 .is_none_or(|e| e != "tmp")));
         }
+    }
+
+    #[test]
+    fn unrelated_edits_preserve_marker_objects_current_and_legacy() {
+        // Expected objects are built as objects, never deserialized into Value:
+        // Value's arbitrary_precision visitor is the collision being tested.
+        let cases = [
+            (
+                r#"{"$serde_json::private::Number":"123"}"#,
+                json!({"$serde_json::private::Number":"123"}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":"not a number"}"#,
+                json!({"$serde_json::private::Number":"not a number"}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":""}"#,
+                json!({"$serde_json::private::Number":""}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":"123","other":true}"#,
+                json!({"$serde_json::private::Number":"123","other":true}),
+            ),
+            (
+                r#"{"other":true,"$serde_json::private::Number":"123"}"#,
+                json!({"$serde_json::private::Number":"123","other":true}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":123}"#,
+                json!({"$serde_json::private::Number":123}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":null}"#,
+                json!({"$serde_json::private::Number":null}),
+            ),
+            (
+                r#"{"$serde_json::private::Number":{"inner":"literal"}}"#,
+                json!({"$serde_json::private::Number":{"inner":"literal"}}),
+            ),
+            (
+                r#"{"$serde_json::private::RawValue":"{\"nested\":true}"}"#,
+                json!({"$serde_json::private::RawValue":"{\"nested\":true}"}),
+            ),
+            (
+                r#"{"$serde_json::private::RawValue":"not json","other":false}"#,
+                json!({"$serde_json::private::RawValue":"not json","other":false}),
+            ),
+        ];
+        for schema in ["\"schema_version\":1,", ""] {
+            for (raw, expected) in &cases {
+                let dir = TestDirectory::new();
+                let path = dir.path();
+                let original = format!("{{{schema}\"theme\":\"light\",\"ui_scale\":120,\"future\":{raw},\"array\":[[{raw}],{{\"nested\":{raw}}}],\"precise\":18446744073709551617}}");
+                fs::write(&path, &original).unwrap();
+                let mut service = ConfigService::load(&path).unwrap();
+                assert_eq!(service.settings().theme, "light", "{original}");
+                assert_eq!(service.settings().ui_scale, 120);
+                assert_eq!(
+                    &service.settings().unknown_fields["future"],
+                    expected,
+                    "{original}"
+                );
+                let mut candidate = service.settings().clone();
+                candidate.theme = "dark".into();
+                service.save(&candidate).unwrap();
+                let reloaded = ConfigService::load(&path).unwrap();
+                assert_eq!(reloaded.settings(), &candidate);
+                assert_eq!(&reloaded.settings().unknown_fields["future"], expected);
+                assert_eq!(&reloaded.settings().unknown_fields["array"][0][0], expected);
+                assert_eq!(
+                    &reloaded.settings().unknown_fields["array"][1]["nested"],
+                    expected
+                );
+                assert_eq!(
+                    reloaded.settings().unknown_fields["precise"].to_string(),
+                    "18446744073709551617"
+                );
+                if schema.is_empty() {
+                    assert_eq!(
+                        fs::read(service.backup_path().unwrap()).unwrap(),
+                        original.as_bytes()
+                    );
+                } else {
+                    assert!(service.diagnostics().is_empty());
+                    assert!(service.backup_path().is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn public_json_boundary_and_value_contract_preserve_literal_shapes() {
+        let original = br#"{
+            "$serde_json::private::Numb\u0065r":"123",
+            "$serde_json::private::RawValue":"invalid json",
+            "nested":[{"$serde_json::private::Number":"not numeric","extra":[true,null,"escaped \"text\""]}],
+            "precise":0.123456789012345678901234567890123456789
+        }"#;
+        let parsed = parse_json_preserving_objects(original).unwrap();
+        assert!(parsed.is_object());
+        assert_eq!(parsed["$serde_json::private::Number"], json!("123"));
+        assert_eq!(
+            parsed["$serde_json::private::RawValue"],
+            json!("invalid json")
+        );
+        assert!(parsed["nested"][0].is_object());
+        assert_eq!(
+            parsed["nested"][0]["extra"],
+            json!([true, null, "escaped \"text\""])
+        );
+        assert_eq!(
+            parsed["precise"].to_string(),
+            "0.123456789012345678901234567890123456789"
+        );
+        let (settings, warnings) = AppSettings::from_json(parsed.clone());
+        assert!(warnings.is_empty());
+        assert_eq!(settings.unknown_fields, parsed.as_object().unwrap().clone());
+        let tree = settings.to_json();
+        for (key, value) in parsed.as_object().unwrap() {
+            assert_eq!(&tree[key], value);
+        }
+        let bytes = serde_json::to_vec_pretty(&tree).unwrap();
+        assert_eq!(parse_json_preserving_objects(&bytes).unwrap(), tree);
+        // Byte parsing is also safe when the root is itself a marker object.
+        for (bytes, expected) in [
+            (
+                br#"{"$serde_json::private::Number":"123"}"#.as_slice(),
+                json!({"$serde_json::private::Number":"123"}),
+            ),
+            (
+                br#"{"$serde_json::private::RawValue":"null"}"#.as_slice(),
+                json!({"$serde_json::private::RawValue":"null"}),
+            ),
+        ] {
+            assert_eq!(parse_json_preserving_objects(bytes).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn json_boundary_validates_syntax_and_bounds_nesting() {
+        for invalid in [
+            b"{bad".as_slice(),
+            b"[1,]",
+            b"{} trailing",
+            br#"{"x":01}"#,
+            &[0xff],
+            b"",
+        ] {
+            assert!(parse_json_preserving_objects(invalid).is_err());
+        }
+        for primitive in ["null", "true", "false", "\"text\"", "18446744073709551617"] {
+            let parsed = parse_json_preserving_objects(primitive.as_bytes()).unwrap();
+            assert_eq!(parsed.to_string(), primitive);
+        }
+        let bounded = format!("{}null{}", "[".repeat(128), "]".repeat(128));
+        assert!(parse_json_preserving_objects(bounded.as_bytes()).is_ok());
+        let excessive = format!("{}null{}", "[".repeat(129), "]".repeat(129));
+        assert!(parse_json_preserving_objects(excessive.as_bytes()).is_err());
+        // The pre-parse guard must ignore brackets/escaped quotes in strings;
+        // the library, not the guard, remains responsible for JSON validation.
+        let text = format!("{}\\\"{}\\", "[{".repeat(200), "}]".repeat(200));
+        let expected = json!({"text":text});
+        let bytes = serde_json::to_vec_pretty(&expected).unwrap();
+        assert_eq!(parse_json_preserving_objects(&bytes).unwrap(), expected);
+        let very_deep = format!("{}null{}", "[".repeat(10_000), "]".repeat(10_000));
+        assert!(parse_json_preserving_objects(very_deep.as_bytes()).is_err());
+        let duplicate = br#"{"future":{"$serde_json::private::Number":"first"},"future":{"$serde_json::private::Number":"last"}}"#;
+        assert_eq!(
+            parse_json_preserving_objects(duplicate).unwrap(),
+            json!({"future":{"$serde_json::private::Number":"last"}})
+        );
     }
 }

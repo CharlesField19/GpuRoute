@@ -11,6 +11,7 @@ publish = false
 eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
 wgpu = { version = "=24.0.5", default-features = false, features = ["dx12", "wgsl"] }
 serde_json = { version = "1.0", features = ["arbitrary_precision"] }
+json-syntax = { version = "=0.13.1", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "=0.58.0", features = [
