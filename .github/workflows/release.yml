@@ -30,6 +30,8 @@ jobs:
         run: |
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
             $tag = "${{ github.event.inputs.version }}"
+          } elseif ("${{ github.ref }}" -eq "refs/heads/main") {
+            $tag = "v1.0.0"
           } else {
             $tag = "${{ github.ref_name }}"
           }
@@ -70,23 +72,75 @@ jobs:
 
       - name: Install Inno Setup
         shell: pwsh
-        run: choco install innosetup --no-progress -y
+        run: |
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) {
+            throw "Chocolatey failed to install Inno Setup with exit code $LASTEXITCODE"
+          }
 
       - name: Build Windows Installer (Setup.exe)
         shell: pwsh
         run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            throw "Inno Setup compiler not found: $iscc"
+          $iscc = $null
+          $searchRoots = @("${env:ProgramFiles(x86)}", "$env:ProgramFiles") | Where-Object { $_ }
+          $command = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($command) {
+            $iscc = $command.Source
+          }
+          if (-not $iscc) {
+            foreach ($root in $searchRoots) {
+              $candidate = Get-ChildItem -Path (Join-Path $root "Inno Setup *") -Filter "ISCC.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($candidate) {
+                $iscc = $candidate.FullName
+                break
+              }
+            }
+          }
+          if (-not $iscc) {
+            throw "Inno Setup compiler not found in PATH or standard install roots: $($searchRoots -join '; ')"
           }
           Write-Host "Inno Setup compiler: $iscc"
-          & $iscc /? | Select-Object -First 3
+          Get-Item -LiteralPath $iscc | Select-Object FullName, Length, LastWriteTime
           Write-Host "Installer source files:"
+          $appExe = Join-Path $env:GITHUB_WORKSPACE "dist\GpuRoute\GpuRoute.exe"
+          if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
+            throw "Portable application executable not found: $appExe"
+          }
           Get-ChildItem -Path "dist\GpuRoute" -Recurse -File | Select-Object FullName, Length
           Write-Host "Compiling installer script: installer\GpuRoute.iss"
-          & $iscc "/DAppVersion=${{ steps.ver.outputs.num }}" "/DOutputBaseFilename=GpuRoute-${{ steps.ver.outputs.tag }}-Setup" "installer\GpuRoute.iss"
-          if ($LASTEXITCODE -ne 0) {
-            throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
+          $compilerArgs = @(
+            "/DAppVersion=${{ steps.ver.outputs.num }}",
+            "/DOutputBaseFilename=GpuRoute-${{ steps.ver.outputs.tag }}-Setup",
+            "installer\GpuRoute.iss"
+          )
+          & $iscc @compilerArgs
+          $compileExitCode = $LASTEXITCODE
+          if ($compileExitCode -ne 0) {
+            throw "Inno Setup compilation failed with exit code $compileExitCode"
+          }
+          $setup = Join-Path $env:GITHUB_WORKSPACE "dist\GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe"
+          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) {
+            throw "Installer compiler returned success but output was not created: $setup"
+          }
+          Get-Item -LiteralPath $setup | Select-Object FullName, Length
+
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          $artifacts = @(
+            "dist\GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe",
+            "dist\GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip",
+            "dist\GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe"
+          )
+          foreach ($artifact in $artifacts) {
+            if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) {
+              throw "Release artifact missing: $artifact"
+            }
+            $file = Get-Item -LiteralPath $artifact
+            if ($file.Length -le 0) {
+              throw "Release artifact is empty: $artifact"
+            }
+            Write-Host "$($file.FullName) ($($file.Length) bytes)"
           }
 
       - name: Move v1.0.0 tag after successful build
