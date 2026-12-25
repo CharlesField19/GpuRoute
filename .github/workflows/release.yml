@@ -2,6 +2,8 @@ name: Build & Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -86,6 +88,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup compilation failed with exit code $LASTEXITCODE"
           }
+
+      - name: Move v1.0.0 tag after successful build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $expected = "ffc59dfe7323eb81d94b8f204f5f25b24cb0249e"
+          $line = git ls-remote origin refs/tags/v1.0.0
+          if ($LASTEXITCODE -ne 0) { throw "Unable to read remote release tag" }
+          $remote = ($line -split "\s+")[0]
+          if ($remote -ne $expected) { throw "v1.0.0 changed unexpectedly: $remote" }
+          git tag -f v1.0.0 HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Unable to create local release tag" }
+          git -c credential.interactive=never push --force-with-lease=refs/tags/v1.0.0:$expected origin refs/tags/v1.0.0
+          if ($LASTEXITCODE -ne 0) { throw "Unable to update remote release tag" }
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
