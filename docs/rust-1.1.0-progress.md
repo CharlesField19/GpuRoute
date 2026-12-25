@@ -19,7 +19,7 @@ Baseline: dd1f921 / v1.0.3. Branch: rewrite/1.1.0.
 
 - Use the native managed worktree plus a sibling junction rather than manually create an untracked worktree.
 - Evaluate actual Windows CPU/WARP rendering before committing to a GPU-only backend. No fake compatibility toggle.
-- Missing Windows 10/clean-machine/multi-GPU resources block merge, not local implementation and testing. Continue every feasible task without inventing results.
+- Missing Windows 10/clean-machine/multi-GPU resources remain acceptance blockers. Local work is currently limited to memory investigation and validation/evidence fixes; this is not authorization to expand migration.
 
 ## Phase 0 evidence (2026-12-25)
 
@@ -35,4 +35,4 @@ Baseline: dd1f921 / v1.0.3. Branch: rewrite/1.1.0.
 - `cargo fmt`, strict Release Clippy (`-D warnings`), optimized build and two native read-only-font mapping/lifecycle tests pass. No production preferences were touched.
 - Raw local evidence: `artifacts/phase0-final/summary.json`, hardware/software `chinese.png`, `artifacts/idle-*.json`. Repro scripts are checked in; full artifacts remain ignored; a compact evidence archive is checked into docs.
 
-Ruling: Phase 0's explicit stop conditions are oversize EXE, broken Chinese, and unavailable true software rendering. Those have viable measured solutions. The preliminary memory target is not silently waived: retain it as an unresolved final performance gate, continue the requested implementation, and do not merge while it or platform acceptance is unmet. Cost if wrong: further migration work may require backend tuning/replacement; it never alters the stable release.
+Corrected ruling (Task 0 review, 2026-12-25): local size, Chinese and true CPU-rendering feasibility passed, but **Phase 0 is not complete for expansion**. The binding approved proposal §1 requires stopping expansion and reporting when size/time/memory targets cannot be met; §8's specific stop conditions do not override that earlier requirement. Private commit of 127.9/103.6 MiB remains above the <100 MiB target. No domain/persistence migration, scanner or full product UI may start until this block is resolved with evidence or the user explicitly authorizes a revised direction. Only memory investigation and validation/evidence fixes may continue. Startup/search end-to-end timing and external-platform acceptance also remain unproven; no gate is silently waived and no merge/release is authorized.
