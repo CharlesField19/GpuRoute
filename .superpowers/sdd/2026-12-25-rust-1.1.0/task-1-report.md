@@ -106,3 +106,26 @@ Both **actual Windows native replacement success** and **actual Windows sharing-
 - Configuration rejects a detected stale on-disk snapshot, but another writer can still race after comparison. Same-volume atomic namespace replacement plus synced contents/backups is not a universal crash/power-loss/network-filesystem durability guarantee; no cross-process lock/journal is claimed.
 - Filesystem permission failures during owned-temp cleanup are best-effort; complete recovery backups are intentionally retained. Unknown settings keys are preserved, not silently deleted by an older editor.
 - No full-application memory, size, performance, Windows10/11 clean-machine, screenshot, installer, or release acceptance claim follows. Nothing was pushed, tagged, merged or published.
+
+## Fix round 1 — lossless unknown numbers and focused regression gaps
+
+Base: `845316326811719f698a8312a73ca04357208b0a`. Reviewer-confirmed unknown-number preservation issue reproduced and fixed; no UI/registry/scanner expansion.
+
+### Changes
+
+- Consulted Context7 `/serde-rs/json` **before** enabling `serde_json`'s `arbitrary_precision` Cargo feature. Documentation confirms that it stores numeric text and supports JSON→Number→JSON without precision loss; ordinary float roundtrip is not sufficient. Enabled the feature on the existing dependency, without a new dependency/version or Cargo.lock change.
+- Unknown numeric values now survive recursive Value parsing, merging, and serialization without conversion through f64. Added both current-schema (no migration backup/warning needed) and legacy nested-object/array regressions with exact literal assertions, not f64-derived comparisons: `18446744073709551617`, a negative oversized integer, two high-precision decimals, and a high-precision exponent. Reloaded nested values must serialize to the exact original literals; legacy backup must match exact original bytes.
+- Known bounded scale/font numbers now truncate/clamp directly from validated decimal text, not via `Number::as_f64()`. This prevents a just-below-integer high-precision decimal rounding upward and prevents newly representable large finite JSON numbers from becoming defaults because of f64 overflow. Added numeric regressions for `119.999…`, `11.999…`, oversized integers, positive/negative/tiny/huge exponents, leading zero fractional forms, zero with huge exponent, and 400-digit signed integer strings. Existing bool/nonfinite-string/fractional-string/exponent-string rejection and ordinary normalization tests remain passing. Unknown fields never pass through this bounded conversion.
+- Reproduced actual native Windows long-destination failure (error 3) with ordinary Unicode absolute paths exceeding 300 UTF-16 units. The small platform wrapper now canonicalizes each existing **parent directory**, joins the unchanged filename, and supplies extended absolute UTF-16 paths to the existing MoveFileExW call. It does not resolve/follow the destination file itself, require an existing destination, remove the original, add a copy fallback, or change the unsafe boundary. Tests verify native initial creation and actual replacement, reload, Unicode font roundtrip, and no leftover temporary files in both short Unicode and >300-unit Unicode directories, without caller-provided `\\?\` prefixes.
+- Added one mixed cleanup batch with successful deletion before **and after** a record-specific storage denial. Exact failed model/preference flags and stored record remain; successful records disappear; the report identifies both successes and the failure, demonstrating continued processing.
+- Added current-schema normalization recovery: invalid numeric bool normalizes with diagnostics without touching the original at load, an unrelated theme edit creates an exact-byte backup, the unknown oversized integer remains exact, and temporary files are cleaned.
+
+### Commands and observed results
+
+All commands used process-local `%USERPROFILE%/.cargo/bin` PATH and `RUSTUP_TOOLCHAIN=stable` on this Windows worktree.
+
+1. Before fixes, `cargo test --lib` with new regressions: **21 passed, 3 failed**, reproducing unknown-number loss in current/legacy edits, current-schema recovery's in-memory number loss, and native Unicode long-directory replacement failure. The mixed cleanup test already passed. Explicit timeout: 90000ms.
+2. After fixes and the added known-number precision regression: `cargo fmt`, `cargo test --lib`, `cargo clippy --lib -- -D warnings`, `cargo fmt --check`: **all pass; 25 tests passed, 0 failed**. Test compile 2.21s, execution 0.03s; Clippy 0.81s, no warnings. Explicit background timeout: 360000ms; automatic completion notification, no polling.
+3. `git diff --check`: pass before staging; final staged whitespace/ownership check performed before commit.
+
+Every added I/O test remains confined to newly-created test directories under `%TEMP%/opencode`; cleanup tests use in-memory injected stores only. No real preferences/config paths were read/written and no tests mutated environment variables. Only `Cargo.toml`, owned settings/preferences/platform-adapter files, and this report change in this fix. Existing cross-process/concurrency, reparse-point/lexical identity, cleanup best-effort, and complete-product acceptance limitations above remain; no new publication or release claim.

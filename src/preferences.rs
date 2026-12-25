@@ -289,4 +289,65 @@ mod tests {
         assert_eq!(report.failed.len(), 6);
         assert_eq!(apps, before);
     }
+
+    #[test]
+    fn cleanup_mixed_success_and_failure_keeps_failed_record_and_continues() {
+        struct SelectiveDeleteStore {
+            memory: MemoryStore,
+            denied: AppTarget,
+        }
+        impl PreferenceStore for SelectiveDeleteStore {
+            fn enumerate(&self) -> Result<Vec<(AppTarget, String)>, StoreError> {
+                self.memory.enumerate()
+            }
+            fn read(&self, target: &AppTarget) -> Result<Option<String>, StoreError> {
+                self.memory.read(target)
+            }
+            fn write(&mut self, target: &AppTarget, value: &str) -> Result<(), StoreError> {
+                self.memory.write(target, value)
+            }
+            fn delete(&mut self, target: &AppTarget) -> Result<(), StoreError> {
+                if target == &self.denied {
+                    Err(StoreError::new("delete", "injected record-specific denial"))
+                } else {
+                    self.memory.delete(target)
+                }
+            }
+        }
+        let mut apps: Vec<_> = (0..3)
+            .map(|i| {
+                let mut app =
+                    AppEntry::new(i.to_string(), AppTarget::FilePath(format!("C:/{i}.exe")));
+                app.preference = Preference::parse("AutoHDR=1;GpuPreference=2;");
+                app
+            })
+            .collect();
+        let denied = apps[1].clone();
+        let mut service = PreferenceService::new(SelectiveDeleteStore {
+            memory: MemoryStore::default(),
+            denied: denied.target.clone(),
+        });
+        for app in &apps {
+            service
+                .store
+                .write(&app.target, &app.preference.raw)
+                .unwrap();
+        }
+        let expected_deleted = vec![apps[0].target.clone(), apps[2].target.clone()];
+        let mut classified = Vec::new();
+        let report = service.cleanup_missing(&mut apps, |target| {
+            classified.push(target.clone());
+            PathAccess::MissingOnAccessibleVolume
+        });
+        assert_eq!(classified.len(), 3);
+        assert_eq!(report.deleted, expected_deleted);
+        assert_eq!(report.failed.len(), 1);
+        assert_eq!(report.failed[0].0, denied.target);
+        assert_eq!(report.skipped, 0);
+        assert_eq!(apps, vec![denied.clone()]);
+        assert_eq!(
+            service.store.enumerate().unwrap(),
+            vec![(denied.target, denied.preference.raw)]
+        );
+    }
 }

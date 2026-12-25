@@ -93,20 +93,19 @@ impl AppSettings {
                 .map(|s| json!(s))
         }
         fn number(v: &Value, low: u16, high: u16) -> Option<Value> {
-            let n = match v {
-                Value::Number(n) => n.as_f64()?,
+            let raw = match v {
+                Value::Number(n) => n.to_string(),
                 Value::String(s) => {
                     let s = s.trim();
                     let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
                     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
                         return None;
                     }
-                    s.parse::<f64>().ok()?
+                    s.to_owned()
                 }
                 _ => return None,
             };
-            n.is_finite()
-                .then(|| json!(n.trunc().clamp(low.into(), high.into()) as u16))
+            Some(json!(clamped_decimal_integer(&raw, low, high)))
         }
         let language = take(
             &mut fields,
@@ -211,6 +210,51 @@ impl AppSettings {
         fields.extend(known.as_object().unwrap().clone());
         Value::Object(fields)
     }
+}
+
+/// Truncate a validated JSON decimal (or validated signed integer string) without
+/// f64 rounding/overflow. Only the bounded integer prefix is needed for settings;
+/// unknown JSON numbers never pass through this conversion and retain precision.
+fn clamped_decimal_integer(raw: &str, low: u16, high: u16) -> u16 {
+    if raw.starts_with('-') {
+        return low;
+    }
+    let raw = raw.strip_prefix('+').unwrap_or(raw);
+    let (mantissa, exponent) = raw.split_once(['e', 'E']).unwrap_or((raw, "0"));
+    let exponent = exponent.parse::<i64>().unwrap_or_else(|_| {
+        if exponent.starts_with('-') {
+            i64::MIN
+        } else {
+            i64::MAX
+        }
+    });
+    let before_decimal = mantissa.find('.').unwrap_or(mantissa.len());
+    // Ignore leading zeroes before deciding the magnitude (e.g. 0.00012e5).
+    let digits: Vec<_> = mantissa.bytes().filter(|b| *b != b'.').collect();
+    let first_nonzero = digits
+        .iter()
+        .position(|b| *b != b'0')
+        .unwrap_or(digits.len());
+    if first_nonzero == digits.len() {
+        return low;
+    }
+    let integer_digits = (before_decimal as i64)
+        .saturating_add(exponent)
+        .saturating_sub(first_nonzero as i64);
+    if integer_digits <= 0 {
+        return low;
+    }
+    // A u16 bound is at most five decimal digits. A longer nonzero integer
+    // necessarily exceeds it; no allocation/loop scales with exponent magnitude.
+    if integer_digits > 5 {
+        return high;
+    }
+    let mut integer = 0u32;
+    for index in 0..integer_digits as usize {
+        let digit = digits.get(first_nonzero + index).copied().unwrap_or(b'0');
+        integer = integer * 10 + u32::from(digit - b'0');
+    }
+    integer.clamp(low.into(), high.into()) as u16
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -753,5 +797,145 @@ mod tests {
         assert!(!service.diagnostics().is_empty());
         assert!(service.save(&AppSettings::default()).is_err());
         assert_eq!(fs::read(&path).unwrap(), original);
+    }
+
+    #[test]
+    fn unrelated_edits_preserve_exact_unknown_numbers_current_and_legacy() {
+        // Literal strings are intentional: float literals in json! would already
+        // have lost precision before entering the configuration service.
+        const TOKENS: [&str; 5] = [
+            "18446744073709551617",
+            "-18446744073709551617000000000000000001",
+            "0.123456789012345678901234567890123456789",
+            "12345678901234567890.000000000000000000000000000001",
+            "6.12345678901234567890123456789e+100",
+        ];
+        for schema in ["\"schema_version\":1,", ""] {
+            let dir = TestDirectory::new();
+            let path = dir.path();
+            let original = format!(
+                "{{{schema}\"theme\":\"light\",\"future\":{},\"nested\":{{\"array\":[{},{{\"fraction\":{},\"large_fraction\":{},\"exponent\":{}}}]}}}}",
+                TOKENS[0], TOKENS[1], TOKENS[2], TOKENS[3], TOKENS[4],
+            );
+            fs::write(&path, &original).unwrap();
+            let mut service = ConfigService::load(&path).unwrap();
+            assert_eq!(service.settings().theme, "light");
+            let mut candidate = service.settings().clone();
+            candidate.theme = "dark".into();
+            service.save(&candidate).unwrap();
+            let saved = fs::read_to_string(&path).unwrap();
+            for token in TOKENS {
+                assert!(saved.contains(token), "lost exact number {token}: {saved}");
+            }
+            let reloaded = ConfigService::load(&path).unwrap();
+            assert_eq!(reloaded.settings(), service.settings());
+            assert_eq!(
+                reloaded.settings().unknown_fields["future"].to_string(),
+                TOKENS[0]
+            );
+            let nested = &reloaded.settings().unknown_fields["nested"]["array"];
+            assert_eq!(nested[0].to_string(), TOKENS[1]);
+            assert_eq!(nested[1]["fraction"].to_string(), TOKENS[2]);
+            assert_eq!(nested[1]["large_fraction"].to_string(), TOKENS[3]);
+            assert_eq!(nested[1]["exponent"].to_string(), TOKENS[4]);
+            if schema.is_empty() {
+                assert_eq!(
+                    fs::read(service.backup_path().unwrap()).unwrap(),
+                    original.as_bytes()
+                );
+            } else {
+                assert!(service.backup_path().is_none());
+                assert!(service.diagnostics().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn current_schema_normalization_recovery_backs_up_exact_original() {
+        let dir = TestDirectory::new();
+        let path = dir.path();
+        let original = br#"{ "schema_version":1, "theme":"light", "ui_scale":false, "future":18446744073709551617 }"#;
+        fs::write(&path, original).unwrap();
+        let mut service = ConfigService::load(&path).unwrap();
+        assert_eq!(service.settings().ui_scale, 100);
+        assert_eq!(service.settings().theme, "light");
+        assert!(!service.diagnostics().is_empty());
+        assert_eq!(fs::read(&path).unwrap(), original);
+        assert_eq!(dir.files("bak"), 0);
+        let mut candidate = service.settings().clone();
+        candidate.theme = "dark".into();
+        service.save(&candidate).unwrap();
+        assert_eq!(fs::read(service.backup_path().unwrap()).unwrap(), original);
+        assert_eq!(
+            service.settings().unknown_fields["future"].to_string(),
+            "18446744073709551617"
+        );
+        assert_eq!(dir.files("tmp"), 0);
+    }
+
+    #[test]
+    fn precise_known_numeric_values_truncate_and_clamp_without_float_overflow() {
+        for (raw, scale, font) in [
+            ("119.999999999999999999999999999999999999", 119, 20),
+            ("11.999999999999999999999999999999999999", 80, 11),
+            ("18446744073709551617", 150, 20),
+            ("1e10000", 150, 20),
+            ("1e-10000", 80, 11),
+            ("-1e10000", 80, 11),
+            ("0.00012e6", 120, 20),
+            ("0e999999999999999999999999999", 80, 11),
+            ("1e999999999999999999999999999", 150, 20),
+            ("1e-999999999999999999999999999", 80, 11),
+        ] {
+            let input = format!("{{\"ui_scale\":{raw},\"font_size\":{raw}}}");
+            let value = serde_json::from_slice(input.as_bytes()).unwrap();
+            let (settings, _) = AppSettings::from_json(value);
+            assert_eq!(settings.ui_scale, scale, "{raw}");
+            assert_eq!(settings.font_size, font, "{raw}");
+        }
+        // Integer strings historically accept arbitrary-sized integers before
+        // clamping as well. Fraction/exponent strings remain rejected elsewhere.
+        let (settings, _) = AppSettings::from_json(
+            json!({"ui_scale":"9".repeat(400),"font_size":format!("-{}", "9".repeat(400))}),
+        );
+        assert_eq!(settings.ui_scale, 150);
+        assert_eq!(settings.font_size, 11);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn native_replace_supports_unicode_and_long_destination_directories() {
+        use std::os::windows::ffi::OsStrExt;
+        let dir = TestDirectory::new();
+        for long in [false, true] {
+            let mut parent = dir.0.join(if long {
+                "长路径配置"
+            } else {
+                "配置存储"
+            });
+            if long {
+                while parent.as_os_str().encode_wide().count() < 300 {
+                    parent.push("应用程序设置_长期存储目录");
+                }
+            }
+            let path = parent.join("settings.json");
+            // Deliberately pass ordinary absolute paths, not a caller-supplied
+            // extended-path prefix. The adapter must handle creation and replace.
+            let mut service = ConfigService::load(&path).unwrap();
+            let mut candidate = AppSettings {
+                ui_font: "中文字体".into(),
+                ..Default::default()
+            };
+            service.save(&candidate).unwrap();
+            assert_eq!(ConfigService::load(&path).unwrap().settings(), &candidate);
+            candidate.theme = "dark".into();
+            service.save(&candidate).unwrap();
+            assert_eq!(ConfigService::load(&path).unwrap().settings(), &candidate);
+            assert!(fs::read_dir(parent).unwrap().all(|e| e
+                .unwrap()
+                .path()
+                .extension()
+                .is_none_or(|e| e != "tmp")));
+        }
     }
 }
