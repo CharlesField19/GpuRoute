@@ -10,27 +10,31 @@ Full sanitized measurements and hashes: [evidence JSON](rust-1.1.0-evidence.json
 
 ## Local candidate
 
-Final static-CRT candidate: **EXE 13,542,400 bytes**, complete runtime
-**18,621,980 bytes** (both size gates PASS). EXE SHA256:
-`DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26`.
-ZIP: 4,207,064 bytes; installer: 5,020,693 bytes (real compile, 2.875 seconds,
+Final coordinated-review-fix static-CRT candidate: **EXE 13,577,728 bytes**, complete runtime
+**18,657,308 bytes** (both size gates PASS). EXE SHA256:
+`8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A`.
+ZIP: 4,222,197 bytes; installer: 5,031,063 bytes (real compile, 2.970 seconds,
 exit 0; never executed). Full artifact hashes are in the evidence JSON.
-No earlier probe, Task3 or intermediate dynamic-CRT hash is final evidence.
+No earlier probe, Task3, Task4 `DC1C67DD…` or intermediate build is final evidence.
 Artifacts stay ignored, not in Git.
 
 | Gate | Result |
 | --- | --- |
-| Pinned Rust / format / tests / strict all-target Clippy / Release | PASS; 58 library +19 binary tests, one separately ignored manual diagnostic |
+| Pinned Rust / format / tests / strict all-target Clippy / Release | PASS; 58 library +28 binary tests, one separately ignored manual diagnostic |
+| All nine confirmed review findings | Implemented and locally regression-tested; independent coordinated-wave re-review still required |
+| Actual egui input/layout coverage | PASS locally; frozen menu assign/copy/launch/location intents, keyboard/dialog ownership, virtual identity/stride/clip hit tests, responsive header extrema, bulk progress/cancel; not native manual acceptance |
+| Renderer persistence | PASS isolated save/reload and two actual persisted preview startup/clean exits on reference host; synthetic routing IDs cannot become renderer choices; duplicate full PCI IDs must resolve to one desktop-attached match |
 | Real x64 PE identity | PASS; FileVersion `1.1.0.0`, ProductVersion `1.1.0`, all seven original icon images embedded |
 | Single EXE carries notices | PASS; pre-UI create-new-only `--export-notices NEW_FILE`, byte-for-byte export check |
 | License inventory | PASS locally; 218 conservative resolved dependency packages, original font/root/std/installer notices, no Windows font redistribution |
 | Branch workflow | PASS static validation; no tag requirement/trigger, contents read-only, no release action or write path; NOT remotely dispatched |
-| Bounded process / negative contracts | PASS; 19 negative script cases, checked exits and owned-child timeout cleanup; installer guard rejects host execution |
+| Bounded process / negative contracts | PASS; 21 process/safety +19 same-build/ZIP/installer negatives; redirected exit-code regression, exact effective AppId expansion, owned-child timeout cleanup and host-install refusal |
+| Distribution/build correlation | PASS; standalone=stage/UI hash, complete ZIP/runtime inventories match, installer compile record binds manifest/runtime/compiler/invocation/success/result hash; export fails before report write on mismatch |
 | Final hardware + WARP samples | PASS; ten real-window mock-controller runs each, plus 100/1000/10000-row matrix and explicit native read-only settings scan |
-| Idle private commit <150 MiB | PASS locally; hardware mean/max 148.27734375 MiB, WARP 122.19921875 MiB; narrow hardware margin, not a cross-host guarantee |
-| Idle CPU <1% total-machine | PASS locally; hardware 0%, WARP 0.025708% over approximately 10.1 seconds each; observed deltas, not absolute-zero claims |
+| Idle private commit <150 MiB | PASS locally; hardware mean/max 147.6328125 MiB, WARP 121.40234375 MiB; narrow hardware margin, not a cross-host guarantee |
+| Idle CPU <1% total-machine | PASS locally; hardware 0%, WARP 0.012889% over approximately 10.1 seconds each; observed deltas, not absolute-zero claims |
 | GPU allocation evidence | MEASURED; PID-correlated dedicated/shared/committed values and separate adapter instances in evidence; not peaks |
-| Production preferences/config preservation | PASS before/after hashes; no automated live writes or app actions |
+| Production data safety | No production write/action path invoked; no new preservation-hash claim. Isolated tests and explicit native read-only matrix only |
 | Installer native lifecycle | **NOT PASSED**; compilation/static contracts are not installation acceptance |
 
 The final verifier holds a read-sharing-only EXE lock throughout, verifies its
@@ -46,7 +50,7 @@ not a cold boot. Private commit and working set are distinct; no overhead or
 GPU allocation is subtracted. WDDM PID-correlated GPU dedicated/shared/committed
 counters are separate overlapping observations, not peak or additive RAM.
 
-Working-set maxima: hardware 116.03125 MiB, WARP 108.3203125 MiB. Four final
+Working-set maxima: hardware 116.0390625 MiB, WARP 108.10546875 MiB. Four final
 hardware/WARP Chinese-dark/English-light screenshots were visually inspected:
 Chinese glyphs, selected row, explicit missing-GPU labels and truncated long
 paths render on both backends; list-bottom clipping is visible at the viewport
@@ -64,9 +68,9 @@ high-DPI, manual scrolling or native input latency acceptance.
 | Old Python/Qt sidecar residuals | NOT ACCEPTED; v1.0.3 installer used onedir payload; exact owned-file inventory/cleanup review required, no broad directory deletion |
 | Multiple physical-GPU routing / live actions | UNAVAILABLE; authorized hardware fixture and restoration plan required; WARP is not a second physical GPU |
 | First interactive / input-to-present / 5000-row interactive / search SLO | NOT MEASURED; real input/presentation correlation required, not existing CPU markers |
-| High-DPI/UI-scale boundary, manual scrolling/input matrix | NOT PASSED; own-window capture attempt refused nonforeground desktop, no unrelated screen captured or input injected |
+| High-DPI/UI-scale boundary, manual scrolling/input matrix | NOT PASSED natively; new headless RawInput/layout regressions do not replace external high-DPI/manual scroll acceptance; no new desktop input injection |
 | Driver/render-init failure on unsupported systems | NOT PASSED natively; parser/controller/diagnostic unit contracts do not simulate a real failing driver |
-| Independent Task4 and whole-branch review | PENDING controller review |
+| Independent re-review of coordinated final fix wave | PENDING controller review; earlier reviews requested these nine fixes |
 
 Read-only discovery found Hyper-V services and an existing running VM, **not an
 approved disposable clean target**. No VM was created, booted, accessed or
@@ -74,7 +78,9 @@ modified. Windows Sandbox/WPA/PresentMon were not found; WPR exists, but no trac
 session or privilege change was made. Existing elevated context is not evidence
 of a valid input-to-present measurement protocol or permission to touch that VM.
 
-The production installer retains its stable AppId. Its shortcuts explicitly use
+The production installer retains its exact raw declaration and historical effective
+AppId (two closing braces); see the runbook's escaping/uninstall-key contract.
+Its shortcuts explicitly use
 `--live`; optional postinstall launch is unchecked and skipped silently. Bare
 EXE remains mock preview; ZIP includes an explicit live launcher and README.
 No production AppId installation or shortcut/postinstall action ran on this host.
@@ -84,8 +90,13 @@ No production AppId installation or shortcut/postinstall action ran on this host
 - [Packaging / isolated installer runbook](rust-1.1.0-installer-validation.md)
 - [Third-party/runtime inventory and static CRT rationale](rust-1.1.0-third-party.md)
 - [Unpublished candidate notes](release-notes-1.1.0-candidate.md)
-- Local evidence: `artifacts/task-4-static-*`; earlier `task-4-complete-*`,
-  `task-4-final-*` and Task3 outputs are superseded intermediate builds.
+- Local final evidence: `artifacts/final-fix-r4-candidate/`,
+  `artifacts/final-fix-r4-ui/summary.json`, `artifacts/final-fix-r4-matrix/matrix.json`,
+  `artifacts/final-fix-r4-restart-retry/restart.json`,
+  `artifacts/final-fix-r2-contracts/` (unchanged script validation), and
+  `artifacts/final-fix-r4-evidence.json`. Earlier Task3/Task4 and final-fix R1/R2/R3
+  binary measurements are historical/intermediate only. Complete mapping is in
+  `.superpowers/sdd/2026-12-25-rust-1.1.0/final-fix-report.md`.
 
 No push, dispatch, tag, merge, release/draft, system installation, GPU preference
 write, production configuration write or real application action was performed.

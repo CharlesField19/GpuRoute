@@ -60,11 +60,8 @@ jobs:
       - name: Compile production-identity installer, NEVER execute it
         shell: pwsh
         run: |
-          $runtime = (Resolve-Path dist/candidate/GpuRoute).Path
-          $output = (Resolve-Path dist/candidate).Path
-          & ./artifacts/tools/inno-portable/ISCC.exe "/DRuntimeSource=$runtime" "/O$output" /DAppVersion=1.1.0 /DOutputBaseFilename=GpuRoute-v1.1.0-Setup installer/GpuRoute.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
-          if (-not (Test-Path dist/candidate/GpuRoute-v1.1.0-Setup.exe)) { throw 'Installer missing' }
+          $tools = Get-Content artifacts/tools/provenance.json -Raw | ConvertFrom-Json
+          ./scripts/compile-candidate-installer.ps1 -Compiler ./artifacts/tools/inno-portable/ISCC.exe -ExpectedCompilerHash $tools.inno.compiler_sha256 -PackageDirectory dist/candidate
 
       # CI virtual display/GPU is not reference-host performance acceptance.
       - name: Retain candidate evidence, not a GitHub Release
@@ -77,6 +74,7 @@ jobs:
             dist/candidate/GpuRoute-v1.1.0-win64-portable.zip
             dist/candidate/GpuRoute-v1.1.0-Setup.exe
             dist/candidate/manifest.json
+            dist/candidate/installer-compile.json
             dist/candidate/*-smoke/
             artifacts/contracts/
             artifacts/tools/provenance.json

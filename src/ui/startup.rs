@@ -202,18 +202,15 @@ pub fn run() -> Result<(), String> {
         let mut context = gpuroute::scanner::ScanContext::new(Default::default());
         let gpus =
             gpuroute::windows::system::enumerate_gpus(&mut context).map_err(|e| e.to_string())?;
-        let gpu=gpus.iter().find(|g|g.adapter_id.eq_ignore_ascii_case(&selected)).ok_or_else(||format!("Requested rendering GPU unavailable: {selected}. Edit preview settings or select auto; no silent fallback."))?;
-        let matches: Vec<_> = compatible
-            .into_iter()
-            .filter(|a| a.get_info().name == gpu.name)
-            .collect();
-        if matches.len() != 1 {
-            return Err(format!(
-                "Rendering GPU {selected} cannot be uniquely selected through D3D12 ({})",
-                matches.len()
-            ));
-        }
-        Ok(matches[0].clone())
+        let gpu = requested_renderer(&gpus, &selected)?;
+        let matches = compatible.into_iter().filter_map(|adapter| {
+            let (luid, desktop) =
+                crate::platform::renderer::dx12_identity(adapter, &gpu.adapter_id)?;
+            Some((adapter, luid, desktop))
+        });
+        crate::platform::renderer::unique_adapter(matches)
+            .cloned()
+            .map_err(|reason| format!("Rendering GPU {selected} cannot be selected: {reason}"))
     }));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -237,6 +234,13 @@ pub fn run() -> Result<(), String> {
         }),
     )
     .map_err(|e| e.to_string())
+}
+
+pub(super) fn requested_renderer<'a>(
+    gpus: &'a [gpuroute::domain::GpuAdapter],
+    selected: &str,
+) -> Result<&'a gpuroute::domain::GpuAdapter, String> {
+    gpus.iter().find(|g|g.adapter_id.eq_ignore_ascii_case(selected)).ok_or_else(||format!("Requested rendering GPU unavailable: {selected}. Edit preview settings or select auto; no silent fallback."))
 }
 
 #[cfg(test)]

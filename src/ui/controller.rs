@@ -5,7 +5,24 @@ use gpuroute::{
     scanner::{ScanError, ScanResult, Tagged},
     settings::*,
 };
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    path::PathBuf,
+};
+
+#[derive(Clone)]
+pub enum BatchAction {
+    Assign(PreferenceMode),
+    Delete,
+}
+pub struct Batch {
+    pending: VecDeque<usize>,
+    action: BatchAction,
+    removed: BTreeSet<usize>,
+    pub total: usize,
+    pub completed: usize,
+    pub failed: usize,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -108,6 +125,9 @@ pub struct Controller {
     pub closing: bool,
     pub folders: Vec<PathBuf>,
     pub filter_ms: f64,
+    pub batch: Option<Batch>,
+    #[cfg(test)]
+    pub filter_count: usize,
 }
 impl Controller {
     pub fn new(mode: Mode, settings: AppSettings, config: Option<ConfigService>) -> Self {
@@ -133,9 +153,16 @@ impl Controller {
             closing: false,
             folders: vec![],
             filter_ms: 0.0,
+            batch: None,
+            #[cfg(test)]
+            filter_count: 0,
         }
     }
     pub fn refilter(&mut self) {
+        #[cfg(test)]
+        {
+            self.filter_count += 1;
+        }
         let started = std::time::Instant::now();
         let query = normalize_search(&self.search);
         self.visible = self
@@ -248,35 +275,111 @@ impl Controller {
         true
     }
     pub fn assign(&mut self, key: &AppIdentity, mode: PreferenceMode) {
-        if !self.can_write() {
+        if self.busy || self.closing {
             return;
         }
-        if let Some(app) = self.apps.iter_mut().find(|a| a.target.identity() == *key) {
-            if let Err(e) = self.service.assign(app, mode) {
-                self.error = Some(e.to_string())
-            }
-        }
-        self.refilter();
+        self.start_batch(std::slice::from_ref(key), BatchAction::Assign(mode));
+        self.step_batch(1);
     }
     pub fn delete(&mut self, key: &AppIdentity) {
+        if self.busy || self.closing {
+            return;
+        }
+        self.start_batch(std::slice::from_ref(key), BatchAction::Delete);
+        self.step_batch(1);
+    }
+    pub fn start_batch(&mut self, keys: &[AppIdentity], action: BatchAction) {
         if !self.can_write() {
             return;
         }
-        if let Some(i) = self.apps.iter().position(|a| a.target.identity() == *key) {
-            match self.service.delete_entry(&mut self.apps[i]) {
-                Err(e) => self.error = Some(e.to_string()),
-                Ok(()) => {
-                    if matches!(
-                        self.apps[i].source,
-                        AppSource::GraphicsPreference | AppSource::Store | AppSource::Other(_)
-                    ) {
-                        self.apps.remove(i);
-                        self.selected.remove(key);
+        // Snapshot indexes once, in model order. A single action need not clone
+        // a 5000-entry identity map (including long paths) just to find one row.
+        let pending: VecDeque<_> = if let [key] = keys {
+            self.apps
+                .iter()
+                .position(|a| a.target.identity() == *key)
+                .into_iter()
+                .collect()
+        } else {
+            let identities: BTreeSet<_> = keys.iter().collect();
+            self.apps
+                .iter()
+                .enumerate()
+                .filter_map(|(i, a)| identities.contains(&a.target.identity()).then_some(i))
+                .collect()
+        };
+        let total = pending.len();
+        self.busy = true;
+        self.cancelled = false;
+        self.error = None;
+        self.warnings.clear();
+        self.batch = Some(Batch {
+            pending,
+            action,
+            removed: BTreeSet::new(),
+            total,
+            completed: 0,
+            failed: 0,
+        });
+    }
+    /// Bounded scheduling, not preemption of a synchronous OS call. The native UI
+    /// uses one record per frame; cancellation prevents all subsequent records.
+    pub fn step_batch(&mut self, limit: usize) {
+        let Some(mut batch) = self.batch.take() else {
+            return;
+        };
+        for _ in 0..limit {
+            if self.cancelled || self.closing {
+                break;
+            }
+            let Some(i) = batch.pending.pop_front() else {
+                break;
+            };
+            let app = &mut self.apps[i];
+            let result = match &batch.action {
+                BatchAction::Assign(mode) => self.service.assign(app, mode.clone()),
+                BatchAction::Delete => self.service.delete_entry(app),
+            };
+            batch.completed += 1;
+            match result {
+                Err(error) => {
+                    batch.failed += 1;
+                    if self.warnings.len() < 256 {
+                        self.warnings
+                            .push(format!("{}: {error}", app.target.storage_name()));
                     }
                 }
+                Ok(())
+                    if matches!(batch.action, BatchAction::Delete)
+                        && matches!(
+                            app.source,
+                            AppSource::GraphicsPreference | AppSource::Store | AppSource::Other(_)
+                        ) =>
+                {
+                    batch.removed.insert(i);
+                    self.selected.remove(&app.target.identity());
+                }
+                Ok(()) => {}
             }
         }
-        self.refilter();
+        if batch.pending.is_empty() || self.cancelled || self.closing {
+            let mut i = 0;
+            self.apps.retain(|_| {
+                let keep = !batch.removed.contains(&i);
+                i += 1;
+                keep
+            });
+            if batch.failed > 0 {
+                self.error = Some(format!(
+                    "Batch: {} completed, {} failed",
+                    batch.completed, batch.failed
+                ));
+            }
+            self.busy = false;
+            self.refilter();
+        } else {
+            self.batch = Some(batch);
+        }
     }
     pub fn cleanup(&mut self, classify: impl FnMut(&AppTarget) -> PathAccess) {
         if !self.can_write() {
@@ -490,6 +593,73 @@ mod tests {
         }
         c.refilter();
         c
+    }
+    #[test]
+    fn five_thousand_mixed_batch_filters_once_preserves_denials_and_cancellation_owner() {
+        let mut c = controller();
+        c.apps = demo_rows(5000, true);
+        c.refilter();
+        let keys: Vec<_> = c.apps.iter().map(|a| a.target.identity()).collect();
+        let denied = keys[400].clone();
+        let before = c.apps[400].clone();
+        if let Store::Mock { denied: set, .. } = &mut c.service.store {
+            set.insert(denied);
+        }
+        let filters = c.filter_count;
+        c.start_batch(&keys, BatchAction::Assign(PreferenceMode::PowerSaving));
+        c.step_batch(32);
+        assert!(c.busy);
+        assert_eq!(c.batch.as_ref().unwrap().completed, 32);
+        // A second owner cannot replace a running batch or start a scan.
+        c.start_batch(&keys[100..200], BatchAction::Delete);
+        assert!(c.begin().is_none());
+        while c.batch.is_some() {
+            c.step_batch(32);
+        }
+        assert_eq!(c.filter_count, filters + 1);
+        assert_eq!(c.apps[400], before);
+        assert_eq!(c.warnings.len(), 1);
+        assert!(c.error.is_some());
+        assert_eq!(
+            c.apps
+                .iter()
+                .filter(|a| a.preference.mode == PreferenceMode::PowerSaving)
+                .count(),
+            4999
+        );
+        let snapshot = c.apps.clone();
+        let filters = c.filter_count;
+        c.start_batch(&keys, BatchAction::Assign(PreferenceMode::HighPerformance));
+        c.step_batch(1);
+        c.cancelled = true;
+        c.step_batch(1);
+        assert!(!c.busy);
+        assert!(c.batch.is_none());
+        assert_eq!(c.filter_count, filters + 1);
+        assert_eq!(&c.apps[1..], &snapshot[1..]);
+    }
+    #[test]
+    fn five_thousand_delete_batch_preserves_failed_records_and_refilters_once() {
+        let mut c = controller();
+        c.apps = demo_rows(5000, true);
+        for app in &mut c.apps {
+            app.source = AppSource::GraphicsPreference;
+        }
+        let keys: Vec<_> = c.apps.iter().map(|a| a.target.identity()).collect();
+        c.selected = keys.iter().cloned().collect();
+        let failed = c.apps[100].clone();
+        if let Store::Mock { denied, .. } = &mut c.service.store {
+            denied.insert(keys[100].clone());
+        }
+        let filters = c.filter_count;
+        c.start_batch(&keys, BatchAction::Delete);
+        while c.batch.is_some() {
+            c.step_batch(32);
+        }
+        assert_eq!(c.apps, vec![failed]);
+        assert_eq!(c.filter_count, filters + 1);
+        assert_eq!(c.selected, [keys[100].clone()].into_iter().collect());
+        assert_eq!(c.warnings.len(), 1);
     }
     #[test]
     fn stale_cancel_error_preserve_apps() {

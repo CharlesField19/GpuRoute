@@ -5,6 +5,7 @@ param(
     [ValidateSet('hardware','software')][string]$SmokeBackend = 'hardware'
 )
 . "$PSScriptRoot\candidate-common.ps1"
+. "$PSScriptRoot\candidate-identity.ps1"
 if ($Version -ne '1.1.0') { throw 'Candidate metadata must be reviewed for a new version' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 $pe = & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $Exe
@@ -49,10 +50,12 @@ Copy-Item -LiteralPath $Exe -Destination (Join-Path $Output "GpuRoute-v$Version-
 # Normalize only our new staging copies, never the Cargo cache or user's source files.
 Get-ChildItem -LiteralPath $runtime -Recurse -File | ForEach-Object { $_.LastWriteTimeUtc = [DateTime]'2000-01-01T00:00:00Z' }
 Compress-Archive -LiteralPath $runtime -DestinationPath (Join-Path $Output "GpuRoute-v$Version-win64-portable.zip") -CompressionLevel Optimal
+Assert-CandidateZip (Join-Path $Output "GpuRoute-v$Version-win64-portable.zip") $files
 $extracted = Join-Path $Output 'zip-check'
 Expand-Archive -LiteralPath (Join-Path $Output "GpuRoute-v$Version-win64-portable.zip") -DestinationPath $extracted
 $extractedRuntime = Join-Path $extracted 'GpuRoute'
 foreach ($file in $files) { Assert-CandidateHash (Join-Path $extractedRuntime $file.path) $file.sha256 }
+Assert-RuntimeManifest (Get-RuntimeIdentity $extractedRuntime) $files
 foreach ($entry in @(@{ name = 'staged'; exe = (Join-Path $runtime 'GpuRoute.exe') }, @{ name = 'zip-extracted'; exe = (Join-Path $extractedRuntime 'GpuRoute.exe') })) {
     Assert-CandidateHash $entry.exe $hash
     $directory = Join-Path $Output "$($entry.name)-smoke"

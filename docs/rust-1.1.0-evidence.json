@@ -1,23 +1,34 @@
 ﻿{
-    "schema_version":  1,
+    "schema_version":  2,
     "release_status":  "BLOCKED_NOT_ACCEPTED",
-    "source_base":  "6b13415 plus Task4 owned changes",
-    "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+    "source_base":  "795fc4d plus coordinated final-review fixes",
+    "installer_compile":  {
+                              "runtime_manifest_sha256":  "5300F21E0AA360C9B255D8430F7A098B88D8A4950B738EA31B61FD17F6BC7F88",
+                              "staged_exe_sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A",
+                              "compiler_sha256":  "F02FA0E5F237B47D7ED1EDAE9B991866EC94FE02AF61EB6A73E94F92FE8E0604",
+                              "script_sha256":  "B4A871DE11CD9EDDCB1D77E6937DDA1A59105C526DF213E99FDF5B73FBD15B24",
+                              "exit_code":  0,
+                              "elapsed_ms":  2969.8244,
+                              "installer_sha256":  "5ADF641B0FF30EB8DFF5E5BB827A2239ADD613737E5C0627F557FF7CA954F07A",
+                              "installer_bytes":  5031063,
+                              "invocation":  "/DRuntimeSource=\"\u003csame-package-runtime\u003e\" /O\"\u003csame-package-output\u003e\" /DAppVersion=1.1.0 /DOutputBaseFilename=GpuRoute-v1.1.0-Setup \"installer/GpuRoute.iss\""
+                          },
+    "sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A",
     "artifacts":  [
                       {
                           "name":  "GpuRoute-v1.1.0-win64.exe",
-                          "bytes":  13542400,
-                          "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26"
+                          "bytes":  13577728,
+                          "sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A"
                       },
                       {
                           "name":  "GpuRoute-v1.1.0-win64-portable.zip",
-                          "bytes":  4207064,
-                          "sha256":  "6C2C7235D59B1F5FE84DA89730EB288AFF8F0B2472AC1DEF6FBB24F998AB7E68"
+                          "bytes":  4222197,
+                          "sha256":  "ED3B508586F161F3D5C3C0EA5C98785187BECC0AC665AED7883EA653F26B7882"
                       },
                       {
                           "name":  "GpuRoute-v1.1.0-Setup.exe",
-                          "bytes":  5020693,
-                          "sha256":  "4FA77E382C8D1A433DA7D873FE767F1CD464955216203CDE44F3A0C72E389E39"
+                          "bytes":  5031063,
+                          "sha256":  "5ADF641B0FF30EB8DFF5E5BB827A2239ADD613737E5C0627F557FF7CA954F07A"
                       }
                   ],
     "pe":  {
@@ -52,7 +63,7 @@
                                       ],
                "import_scope":  "Direct PE imports only; loaded module inventory also includes driver/transitive dependencies. Clean-machine prerequisites require separate validation."
            },
-    "runtime_bytes":  18621980,
+    "runtime_bytes":  18657308,
     "runtime_files":  [
                           {
                               "path":  "GpuRoute-live.cmd",
@@ -61,8 +72,8 @@
                           },
                           {
                               "path":  "GpuRoute.exe",
-                              "bytes":  13542400,
-                              "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26"
+                              "bytes":  13577728,
+                              "sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A"
                           },
                           {
                               "path":  "LICENSE",
@@ -102,7 +113,7 @@
            },
     "cpu":  "12th Gen Intel(R) Core(TM) i5-12400F",
     "logical_processors":  12,
-    "measured_utc":  "2026-12-25T16:53:31.9698974Z",
+    "measured_utc":  "2026-12-25T17:51:49.4268745Z",
     "samples_per_backend":  10,
     "sample_results":  [
                            {
@@ -110,25 +121,25 @@
                                "sample":  0,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2481.7645,
+                               "process_to_clean_exit_ms":  2465.7555,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  298.54190000000006,
-                                              "first_list_from_ready_cpu_ms":  7.549799999999999,
-                                              "first_ui_cpu_ms":  235.6663,
+                                              "first_list_cpu_ms":  294.4046,
+                                              "first_list_from_ready_cpu_ms":  7.388999999999999,
+                                              "first_ui_cpu_ms":  232.1212,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.163000000000004,
+                                              "scan_commit_ms":  61.5466,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6382,
-                                              "search_through_next_ui_cpu_ms":  7.2363,
+                                              "search_controller_ms":  4.6266,
+                                              "search_through_next_ui_cpu_ms":  7.0567,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -137,25 +148,25 @@
                                "sample":  1,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2450.0080000000003,
+                               "process_to_clean_exit_ms":  2478.5682,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  290.26809999999995,
-                                              "first_list_from_ready_cpu_ms":  7.6411,
-                                              "first_ui_cpu_ms":  226.8308,
+                                              "first_list_cpu_ms":  293.0673,
+                                              "first_list_from_ready_cpu_ms":  7.4315,
+                                              "first_ui_cpu_ms":  227.663,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.690599999999996,
+                                              "scan_commit_ms":  64.57000000000001,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6096,
-                                              "search_through_next_ui_cpu_ms":  6.252,
+                                              "search_controller_ms":  4.6931,
+                                              "search_through_next_ui_cpu_ms":  6.3803,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -164,25 +175,25 @@
                                "sample":  2,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2466.2349,
+                               "process_to_clean_exit_ms":  2475.3738000000003,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  288.57779999999997,
-                                              "first_list_from_ready_cpu_ms":  7.4674,
-                                              "first_ui_cpu_ms":  225.5674,
+                                              "first_list_cpu_ms":  305.5908,
+                                              "first_list_from_ready_cpu_ms":  7.5347,
+                                              "first_ui_cpu_ms":  243.2393,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.2982,
+                                              "scan_commit_ms":  61.601499999999994,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6315,
-                                              "search_through_next_ui_cpu_ms":  6.9492,
+                                              "search_controller_ms":  4.719799999999999,
+                                              "search_through_next_ui_cpu_ms":  6.5715,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -191,25 +202,25 @@
                                "sample":  3,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2449.6751,
+                               "process_to_clean_exit_ms":  2462.5820000000003,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  289.87429999999995,
-                                              "first_list_from_ready_cpu_ms":  7.4117999999999995,
-                                              "first_ui_cpu_ms":  227.1974,
+                                              "first_list_cpu_ms":  290.257,
+                                              "first_list_from_ready_cpu_ms":  7.1765,
+                                              "first_ui_cpu_ms":  227.2459,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  61.9161,
+                                              "scan_commit_ms":  62.291,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.617999999999999,
-                                              "search_through_next_ui_cpu_ms":  6.3709,
+                                              "search_controller_ms":  4.6773,
+                                              "search_through_next_ui_cpu_ms":  6.2699,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -218,25 +229,25 @@
                                "sample":  4,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2469.4964,
+                               "process_to_clean_exit_ms":  2462.165,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  290.4717,
-                                              "first_list_from_ready_cpu_ms":  7.1322,
-                                              "first_ui_cpu_ms":  227.99020000000002,
+                                              "first_list_cpu_ms":  289.7081,
+                                              "first_list_from_ready_cpu_ms":  7.2221,
+                                              "first_ui_cpu_ms":  228.1011,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  61.7859,
+                                              "scan_commit_ms":  60.8852,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6634,
-                                              "search_through_next_ui_cpu_ms":  7.3194,
+                                              "search_controller_ms":  4.8149999999999995,
+                                              "search_through_next_ui_cpu_ms":  6.4306,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -245,25 +256,25 @@
                                "sample":  5,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2458.0242000000003,
+                               "process_to_clean_exit_ms":  2447.4651,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  290.8947,
-                                              "first_list_from_ready_cpu_ms":  7.3848,
-                                              "first_ui_cpu_ms":  228.0782,
+                                              "first_list_cpu_ms":  287.3211,
+                                              "first_list_from_ready_cpu_ms":  7.128299999999999,
+                                              "first_ui_cpu_ms":  225.5034,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.0772,
+                                              "scan_commit_ms":  61.069900000000004,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6577,
-                                              "search_through_next_ui_cpu_ms":  6.3007,
+                                              "search_controller_ms":  4.654,
+                                              "search_through_next_ui_cpu_ms":  6.9169,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -272,25 +283,25 @@
                                "sample":  6,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2467.317,
+                               "process_to_clean_exit_ms":  2459.5725,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  289.824,
-                                              "first_list_from_ready_cpu_ms":  7.5606,
-                                              "first_ui_cpu_ms":  226.8531,
+                                              "first_list_cpu_ms":  290.9236,
+                                              "first_list_from_ready_cpu_ms":  7.3861,
+                                              "first_ui_cpu_ms":  228.0499,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.2718,
+                                              "scan_commit_ms":  62.1395,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6571,
-                                              "search_through_next_ui_cpu_ms":  7.1893,
+                                              "search_controller_ms":  4.6425,
+                                              "search_through_next_ui_cpu_ms":  6.9587,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -299,25 +310,25 @@
                                "sample":  7,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2461.4392000000003,
+                               "process_to_clean_exit_ms":  2462.282,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  293.3225,
-                                              "first_list_from_ready_cpu_ms":  11.245700000000001,
-                                              "first_ui_cpu_ms":  227.3721,
+                                              "first_list_cpu_ms":  297.5327,
+                                              "first_list_from_ready_cpu_ms":  11.4878,
+                                              "first_ui_cpu_ms":  230.5618,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  65.1909,
+                                              "scan_commit_ms":  66.20620000000001,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.4225,
-                                              "search_through_next_ui_cpu_ms":  6.8312,
+                                              "search_controller_ms":  4.6197,
+                                              "search_through_next_ui_cpu_ms":  6.9068000000000005,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -326,25 +337,25 @@
                                "sample":  8,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2466.3275000000003,
+                               "process_to_clean_exit_ms":  2485.0334000000003,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  288.7319,
-                                              "first_list_from_ready_cpu_ms":  7.4345,
-                                              "first_ui_cpu_ms":  226.188,
+                                              "first_list_cpu_ms":  326.2052,
+                                              "first_list_from_ready_cpu_ms":  7.245900000000001,
+                                              "first_ui_cpu_ms":  259.76959999999997,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  61.8137,
+                                              "scan_commit_ms":  65.6987,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6254,
-                                              "search_through_next_ui_cpu_ms":  7.2763,
+                                              "search_controller_ms":  4.6369,
+                                              "search_through_next_ui_cpu_ms":  6.4485,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -353,25 +364,25 @@
                                "sample":  9,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2463.3123,
+                               "process_to_clean_exit_ms":  2459.9609,
                                "result":  {
                                               "adapter":  "NVIDIA Quadro P1000",
                                               "device_type":  "DiscreteGpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  294.1735,
-                                              "first_list_from_ready_cpu_ms":  7.628399999999999,
-                                              "first_ui_cpu_ms":  230.8238,
+                                              "first_list_cpu_ms":  292.4771,
+                                              "first_list_from_ready_cpu_ms":  7.5558,
+                                              "first_ui_cpu_ms":  228.97719999999998,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  14,
+                                              "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  62.6188,
+                                              "scan_commit_ms":  62.735299999999995,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6536,
-                                              "search_through_next_ui_cpu_ms":  5.8683,
+                                              "search_controller_ms":  4.831300000000001,
+                                              "search_through_next_ui_cpu_ms":  6.637,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -380,25 +391,25 @@
                                "sample":  0,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2629.0921000000003,
+                               "process_to_clean_exit_ms":  2611.9852,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  281.3719,
-                                              "first_list_from_ready_cpu_ms":  8.7525,
-                                              "first_ui_cpu_ms":  212.4025,
+                                              "first_list_cpu_ms":  291.3631,
+                                              "first_list_from_ready_cpu_ms":  8.7056,
+                                              "first_ui_cpu_ms":  209.7057,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  11,
+                                              "frames":  12,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  68.2401,
+                                              "scan_commit_ms":  80.895,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6610000000000005,
-                                              "search_through_next_ui_cpu_ms":  8.4721,
+                                              "search_controller_ms":  4.6278,
+                                              "search_through_next_ui_cpu_ms":  8.3723,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -407,25 +418,25 @@
                                "sample":  1,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2638.3968,
+                               "process_to_clean_exit_ms":  2640.5046,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  288.9592,
-                                              "first_list_from_ready_cpu_ms":  8.648299999999999,
-                                              "first_ui_cpu_ms":  209.74960000000002,
+                                              "first_list_cpu_ms":  282.95160000000004,
+                                              "first_list_from_ready_cpu_ms":  8.3453,
+                                              "first_ui_cpu_ms":  213.627,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  78.1714,
+                                              "scan_commit_ms":  68.3223,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.916,
-                                              "search_through_next_ui_cpu_ms":  8.713999999999999,
+                                              "search_controller_ms":  4.8533,
+                                              "search_through_next_ui_cpu_ms":  9.245099999999999,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -434,25 +445,25 @@
                                "sample":  2,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2617.2792,
+                               "process_to_clean_exit_ms":  2599.4955,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  288.5002,
-                                              "first_list_from_ready_cpu_ms":  8.6322,
-                                              "first_ui_cpu_ms":  212.3326,
+                                              "first_list_cpu_ms":  279.58389999999997,
+                                              "first_list_from_ready_cpu_ms":  8.6851,
+                                              "first_ui_cpu_ms":  210.31259999999997,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  75.4501,
+                                              "scan_commit_ms":  68.4681,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6397,
-                                              "search_through_next_ui_cpu_ms":  8.489500000000001,
+                                              "search_controller_ms":  4.6765,
+                                              "search_through_next_ui_cpu_ms":  8.84,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -461,25 +472,25 @@
                                "sample":  3,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2619.6174,
+                               "process_to_clean_exit_ms":  2620.2491,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  274.8216,
-                                              "first_list_from_ready_cpu_ms":  8.3085,
-                                              "first_ui_cpu_ms":  208.78969999999998,
+                                              "first_list_cpu_ms":  277.1653,
+                                              "first_list_from_ready_cpu_ms":  7.3617,
+                                              "first_ui_cpu_ms":  207.3303,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  11,
+                                              "frames":  10,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  65.05930000000001,
+                                              "scan_commit_ms":  69.0451,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.7291,
-                                              "search_through_next_ui_cpu_ms":  8.5511,
+                                              "search_controller_ms":  4.6809,
+                                              "search_through_next_ui_cpu_ms":  6.0289,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -488,25 +499,25 @@
                                "sample":  4,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2632.6009,
+                               "process_to_clean_exit_ms":  2600.6814,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  291.9742,
-                                              "first_list_from_ready_cpu_ms":  8.828199999999999,
-                                              "first_ui_cpu_ms":  208.2954,
+                                              "first_list_cpu_ms":  281.2866,
+                                              "first_list_from_ready_cpu_ms":  8.5745,
+                                              "first_ui_cpu_ms":  212.2689,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  12,
+                                              "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  82.9574,
+                                              "scan_commit_ms":  68.285,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.657,
-                                              "search_through_next_ui_cpu_ms":  8.378200000000001,
+                                              "search_controller_ms":  4.6453,
+                                              "search_through_next_ui_cpu_ms":  9.0684,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -515,25 +526,25 @@
                                "sample":  5,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2646.7676,
+                               "process_to_clean_exit_ms":  2631.6591000000003,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  292.6576,
-                                              "first_list_from_ready_cpu_ms":  8.8438,
-                                              "first_ui_cpu_ms":  210.79899999999998,
+                                              "first_list_cpu_ms":  284.493,
+                                              "first_list_from_ready_cpu_ms":  8.2898,
+                                              "first_ui_cpu_ms":  211.4918,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  12,
+                                              "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  80.8188,
+                                              "scan_commit_ms":  72.0129,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6943,
-                                              "search_through_next_ui_cpu_ms":  8.3751,
+                                              "search_controller_ms":  4.8196,
+                                              "search_through_next_ui_cpu_ms":  9.5084,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -542,25 +553,25 @@
                                "sample":  6,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2627.9658,
+                               "process_to_clean_exit_ms":  2614.3241000000003,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  282.7169,
-                                              "first_list_from_ready_cpu_ms":  8.7133,
-                                              "first_ui_cpu_ms":  211.6319,
+                                              "first_list_cpu_ms":  289.5781,
+                                              "first_list_from_ready_cpu_ms":  8.6414,
+                                              "first_ui_cpu_ms":  209.3913,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  70.3582,
+                                              "scan_commit_ms":  79.4248,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6242,
-                                              "search_through_next_ui_cpu_ms":  8.6963,
+                                              "search_controller_ms":  4.6356,
+                                              "search_through_next_ui_cpu_ms":  8.9037,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -569,25 +580,25 @@
                                "sample":  7,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2636.6666,
+                               "process_to_clean_exit_ms":  2629.5024000000003,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  289.8051,
-                                              "first_list_from_ready_cpu_ms":  7.8712,
-                                              "first_ui_cpu_ms":  209.8374,
+                                              "first_list_cpu_ms":  278.886,
+                                              "first_list_from_ready_cpu_ms":  8.3012,
+                                              "first_ui_cpu_ms":  212.3706,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  79.0009,
+                                              "scan_commit_ms":  65.5046,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  5.2731,
-                                              "search_through_next_ui_cpu_ms":  9.6381,
+                                              "search_controller_ms":  4.8066,
+                                              "search_through_next_ui_cpu_ms":  9.1423,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -596,25 +607,25 @@
                                "sample":  8,
                                "language":  "zh_CN",
                                "theme":  "dark",
-                               "process_to_clean_exit_ms":  2637.6521000000002,
+                               "process_to_clean_exit_ms":  2584.7492,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  289.7953,
-                                              "first_list_from_ready_cpu_ms":  8.5479,
-                                              "first_ui_cpu_ms":  210.1608,
+                                              "first_list_cpu_ms":  278.0743,
+                                              "first_list_from_ready_cpu_ms":  7.245,
+                                              "first_ui_cpu_ms":  210.8351,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
-                                              "frames":  11,
+                                              "frames":  10,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  78.88820000000001,
+                                              "scan_commit_ms":  66.51790000000001,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  4.6842999999999995,
-                                              "search_through_next_ui_cpu_ms":  8.794400000000001,
+                                              "search_controller_ms":  4.6896,
+                                              "search_through_next_ui_cpu_ms":  6.0436,
                                               "version":  "1.1.0"
                                           }
                            },
@@ -623,25 +634,25 @@
                                "sample":  9,
                                "language":  "en_US",
                                "theme":  "light",
-                               "process_to_clean_exit_ms":  2654.5028,
+                               "process_to_clean_exit_ms":  2648.1762000000003,
                                "result":  {
                                               "adapter":  "Microsoft Basic Render Driver",
                                               "device_type":  "Cpu",
                                               "error":  null,
-                                              "first_list_cpu_ms":  303.6115,
-                                              "first_list_from_ready_cpu_ms":  8.8315,
-                                              "first_ui_cpu_ms":  217.19359999999998,
+                                              "first_list_cpu_ms":  289.67310000000003,
+                                              "first_list_from_ready_cpu_ms":  8.2247,
+                                              "first_ui_cpu_ms":  211.3609,
                                               "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
                                               "frames":  11,
                                               "mode":  "Preview",
                                               "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
                                               "rows":  5000,
-                                              "scan_commit_ms":  85.04870000000001,
+                                              "scan_commit_ms":  77.3101,
                                               "scenario":  "MOCK_CONTROLLER",
                                               "scenario_passed":  true,
                                               "screenshot_saved":  true,
-                                              "search_controller_ms":  5.908799999999999,
-                                              "search_through_next_ui_cpu_ms":  8.487400000000001,
+                                              "search_controller_ms":  4.855499999999999,
+                                              "search_through_next_ui_cpu_ms":  9.0098,
                                               "version":  "1.1.0"
                                           }
                            }
@@ -652,10 +663,10 @@
                               "metric":  "first_ui_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  225.5674,
-                                                   "median":  227.28474999999997,
-                                                   "p95":  235.6663,
-                                                   "max":  235.6663
+                                                   "min":  225.5034,
+                                                   "median":  228.53915,
+                                                   "p95":  259.76959999999997,
+                                                   "max":  259.76959999999997
                                                }
                           },
                           {
@@ -663,10 +674,10 @@
                               "metric":  "first_list_from_ready_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  7.1322,
-                                                   "median":  7.5085999999999995,
-                                                   "p95":  11.2457,
-                                                   "max":  11.2457
+                                                   "min":  7.1282999999999994,
+                                                   "median":  7.3875499999999992,
+                                                   "p95":  11.4878,
+                                                   "max":  11.4878
                                                }
                           },
                           {
@@ -674,10 +685,10 @@
                               "metric":  "scan_commit_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  61.7859,
-                                                   "median":  62.2174,
-                                                   "p95":  65.1909,
-                                                   "max":  65.1909
+                                                   "min":  60.8852,
+                                                   "median":  62.21525,
+                                                   "p95":  66.20620000000001,
+                                                   "max":  66.20620000000001
                                                }
                           },
                           {
@@ -685,10 +696,10 @@
                               "metric":  "search_controller_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  4.4225,
-                                                   "median":  4.63485,
-                                                   "p95":  4.6634,
-                                                   "max":  4.6634
+                                                   "min":  4.6197,
+                                                   "median":  4.6656499999999994,
+                                                   "p95":  4.8313000000000006,
+                                                   "max":  4.8313000000000006
                                                }
                           },
                           {
@@ -696,10 +707,10 @@
                               "metric":  "search_through_next_ui_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  5.8683,
-                                                   "median":  6.8902,
-                                                   "p95":  7.3194,
-                                                   "max":  7.3194
+                                                   "min":  6.2699,
+                                                   "median":  6.60425,
+                                                   "p95":  7.0567,
+                                                   "max":  7.0567
                                                }
                           },
                           {
@@ -707,10 +718,10 @@
                               "metric":  "process_to_clean_exit_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  2449.6751,
-                                                   "median":  2464.7736,
-                                                   "p95":  2481.7645,
-                                                   "max":  2481.7645
+                                                   "min":  2447.4651,
+                                                   "median":  2462.4320000000002,
+                                                   "p95":  2485.0334000000003,
+                                                   "max":  2485.0334000000003
                                                }
                           },
                           {
@@ -718,10 +729,10 @@
                               "metric":  "first_ui_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  208.2954,
-                                                   "median":  210.4799,
-                                                   "p95":  217.1936,
-                                                   "max":  217.1936
+                                                   "min":  207.3303,
+                                                   "median":  211.098,
+                                                   "p95":  213.627,
+                                                   "max":  213.627
                                                }
                           },
                           {
@@ -729,10 +740,10 @@
                               "metric":  "first_list_from_ready_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  7.8712,
-                                                   "median":  8.6808,
-                                                   "p95":  8.8438,
-                                                   "max":  8.8438
+                                                   "min":  7.245,
+                                                   "median":  8.32325,
+                                                   "p95":  8.7056,
+                                                   "max":  8.7056
                                                }
                           },
                           {
@@ -740,10 +751,10 @@
                               "metric":  "scan_commit_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  65.059300000000007,
-                                                   "median":  78.529800000000009,
-                                                   "p95":  85.048700000000011,
-                                                   "max":  85.048700000000011
+                                                   "min":  65.5046,
+                                                   "median":  68.7566,
+                                                   "p95":  80.895,
+                                                   "max":  80.895
                                                }
                           },
                           {
@@ -751,10 +762,10 @@
                               "metric":  "search_controller_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  4.6242,
-                                                   "median":  4.6892999999999994,
-                                                   "p95":  5.9087999999999994,
-                                                   "max":  5.9087999999999994
+                                                   "min":  4.6278,
+                                                   "median":  4.68525,
+                                                   "p95":  4.8554999999999993,
+                                                   "max":  4.8554999999999993
                                                }
                           },
                           {
@@ -762,10 +773,10 @@
                               "metric":  "search_through_next_ui_cpu_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  8.3751,
-                                                   "median":  8.5203,
-                                                   "p95":  9.6381,
-                                                   "max":  9.6381
+                                                   "min":  6.0289,
+                                                   "median":  8.95675,
+                                                   "p95":  9.5084,
+                                                   "max":  9.5084
                                                }
                           },
                           {
@@ -773,65 +784,65 @@
                               "metric":  "process_to_clean_exit_ms",
                               "distribution":  {
                                                    "n":  10,
-                                                   "min":  2617.2792,
-                                                   "median":  2634.63375,
-                                                   "p95":  2654.5028,
-                                                   "max":  2654.5028
+                                                   "min":  2584.7492,
+                                                   "median":  2617.2866000000004,
+                                                   "p95":  2648.1762000000003,
+                                                   "max":  2648.1762000000003
                                                }
                           }
                       ],
     "idle":  [
                  {
                      "backend":  "hardware",
-                     "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+                     "sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A",
                      "adapter":  "NVIDIA Quadro P1000",
                      "device_type":  "DiscreteGpu",
-                     "private_max_bytes":  155480064,
-                     "private_mean_bytes":  155480064,
-                     "working_set_max_bytes":  121667584,
+                     "private_max_bytes":  154804224,
+                     "private_mean_bytes":  154804224,
+                     "working_set_max_bytes":  121675776,
                      "samples":  [
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      },
                                      {
-                                         "private_bytes":  155480064,
-                                         "working_set_bytes":  121667584
+                                         "private_bytes":  154804224,
+                                         "working_set_bytes":  121675776
                                      }
                                  ],
-                     "observation_ms":  10113.2014,
+                     "observation_ms":  10111.7502,
                      "cpu_percent_total_machine":  0,
                      "cpu_percent_one_core":  0,
                      "clean_exit":  true,
@@ -1139,12 +1150,12 @@
                                             "bytes_sum_across_pid_adapter_instances":  41201664,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x0000b4e4_phys_0",
                                                                   "bytes":  0,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  41201664,
                                                                   "status":  0
                                                               }
@@ -1155,12 +1166,12 @@
                                             "bytes_sum_across_pid_adapter_instances":  45408256,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x0000b4e4_phys_0",
                                                                   "bytes":  0,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  45408256,
                                                                   "status":  0
                                                               }
@@ -1171,12 +1182,12 @@
                                             "bytes_sum_across_pid_adapter_instances":  86614016,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x0000b4e4_phys_0",
                                                                   "bytes":  4096,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_16596_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  86609920,
                                                                   "status":  0
                                                               }
@@ -1187,57 +1198,57 @@
                  },
                  {
                      "backend":  "software",
-                     "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+                     "sha256":  "8F74AC06E087ECDE373D8C07F8D1E019B115A03C0601FDB9A8824877B9B6142A",
                      "adapter":  "Microsoft Basic Render Driver",
                      "device_type":  "Cpu",
-                     "private_max_bytes":  128135168,
-                     "private_mean_bytes":  128135168,
-                     "working_set_max_bytes":  113582080,
+                     "private_max_bytes":  127299584,
+                     "private_mean_bytes":  127299584,
+                     "working_set_max_bytes":  113356800,
                      "samples":  [
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      },
                                      {
-                                         "private_bytes":  128135168,
-                                         "working_set_bytes":  113582080
+                                         "private_bytes":  127299584,
+                                         "working_set_bytes":  113356800
                                      }
                                  ],
-                     "observation_ms":  10129.8873,
-                     "cpu_percent_total_machine":  0.025707755570653454,
-                     "cpu_percent_one_core":  0.30849306684784145,
+                     "observation_ms":  10102.577000000001,
+                     "cpu_percent_total_machine":  0.012888625677718993,
+                     "cpu_percent_one_core":  0.15466350813262791,
                      "clean_exit":  true,
                      "modules":  [
                                      {
@@ -1325,19 +1336,19 @@
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
-                                         "name":  "OPENGL32.dll",
-                                         "origin":  "Windows-or-driver-store"
-                                     },
-                                     {
                                          "name":  "uiautomationcore.dll",
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
-                                         "name":  "d3dcompiler_47.dll",
+                                         "name":  "OPENGL32.dll",
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
                                          "name":  "dxgi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3dcompiler_47.dll",
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
@@ -1353,11 +1364,11 @@
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
-                                         "name":  "cryptsp.dll",
+                                         "name":  "powrprof.dll",
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
-                                         "name":  "powrprof.dll",
+                                         "name":  "cryptsp.dll",
                                          "origin":  "Windows-or-driver-store"
                                      },
                                      {
@@ -1543,12 +1554,12 @@
                                             "bytes_sum_across_pid_adapter_instances":  14393344,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x0000b4e4_phys_0",
                                                                   "bytes":  0,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  14393344,
                                                                   "status":  0
                                                               }
@@ -1559,12 +1570,12 @@
                                             "bytes_sum_across_pid_adapter_instances":  42049536,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x0000b4e4_phys_0",
                                                                   "bytes":  24510464,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  17539072,
                                                                   "status":  0
                                                               }
@@ -1572,15 +1583,15 @@
                                         },
                                         {
                                             "counter":  "total committed",
-                                            "bytes_sum_across_pid_adapter_instances":  57040896,
+                                            "bytes_sum_across_pid_adapter_instances":  57024512,
                                             "instances":  [
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
-                                                                  "bytes":  25108480,
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  25092096,
                                                                   "status":  0
                                                               },
                                                               {
-                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "instance":  "pid_19968_luid_0x00000000_0x00296b8c_phys_0",
                                                                   "bytes":  31932416,
                                                                   "status":  0
                                                               }
@@ -1602,6 +1613,7 @@
                                              "non-PE executable rejected",
                                              "fewer than ten samples rejected",
                                              "unknown package renderer rejected",
+                                             "installer refuses host without disposable acknowledgement",
                                              "incorrect smoke rows",
                                              "incorrect smoke scenario",
                                              "incorrect smoke mode",
@@ -1613,12 +1625,41 @@
                                              "incorrect smoke device_type",
                                              "incorrect smoke frames",
                                              "missing screenshot bytes",
+                                             "redirected compiler-like nonzero exit",
                                              "GUI-safe checked nonzero exit contract",
                                              "bounded wait terminates owned child"
                                          ],
+                      "same_build":  {
+                                         "status":  "PASS_SYNTHETIC_ONLY",
+                                         "negative_cases":  [
+                                                                "different-standalone",
+                                                                "different-ui-inventory",
+                                                                "extra-stage-file",
+                                                                "zip-extra-file",
+                                                                "zip-missing-file",
+                                                                "zip-duplicate-file",
+                                                                "zip-traversal",
+                                                                "zip-absolute",
+                                                                "zip-altered-content-size",
+                                                                "zip-same-size-wrong-hash",
+                                                                "stale-installer",
+                                                                "incorrect-installer-record-hash",
+                                                                "missing-compile-record",
+                                                                "stale-manifest-hash",
+                                                                "stale-compile-runtime",
+                                                                "failed-compiler-result",
+                                                                "stale-compile-exe",
+                                                                "bad-compiler-invocation",
+                                                                "invocation-mixed-runtime-directory"
+                                                            ],
+                                         "positive":  "Complete runtime/ZIP/standalone/installer correlation",
+                                         "effective_appid":  "{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}",
+                                         "uninstall_key":  "{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}_is1",
+                                         "scope":  "No product install or synthetic acceptance claim"
+                                     },
                       "distribution":  "median=5.5 nearest-rank-P95=10 for 1..10",
                       "workflow":  "read-only, no publication path",
-                      "installer":  "STATIC ONLY; stable AppId, explicit live shortcuts, no user-data deletion",
+                      "installer":  "STATIC ONLY; stable effective AppId, explicit live shortcuts, no user-data deletion",
                       "scope":  "Synthetic contracts only, NOT native installer or OS acceptance"
                   },
     "tools":  {
@@ -1666,7 +1707,7 @@
                            },
                            {
                                "status":  "PENDING_CONTROLLER",
-                               "gate":  "Independent Task4 and whole-branch review"
+                               "gate":  "Independent re-review of coordinated final fix wave"
                            }
                        ],
     "scope":  "Whitelisted sanitized engineering evidence, not release approval. No machine/user paths or hostnames. Warm-cache CPU callback/controller markers are not first-interactive/input-to-present. WDDM PID-correlated values are separate overlapping counters at one instant, not peak or additive process memory. Runtime sum includes every bundled file and all embedded code/notices; clean/transitive prerequisites still need external validation."

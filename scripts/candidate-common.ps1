@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 
 function Wait-CandidateProcess($Process, [int]$TimeoutMs = 40000) {
     try {
+        # Keep the owned process handle before waiting. Windows PowerShell's
+        # Start-Process redirection path can otherwise lose ExitCode on exit.
+        $null = $Process.Handle
         if (-not $Process.WaitForExit($TimeoutMs)) { throw "Process deadline exceeded: PID=$($Process.Id)" }
         if ($Process.ExitCode -ne 0) { throw "Process failed: PID=$($Process.Id), exit=$($Process.ExitCode)" }
     } finally {

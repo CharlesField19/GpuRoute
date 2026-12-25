@@ -24,11 +24,13 @@ cargo build --locked --release --bin GpuRoute
 ./scripts/package-candidate.ps1 -Output artifacts/candidate-new
 $runtime = (Resolve-Path artifacts/candidate-new/GpuRoute).Path
 $output = (Resolve-Path artifacts/candidate-new).Path
-& ./artifacts/tools-new/inno-portable/ISCC.exe "/DRuntimeSource=$runtime" "/O$output" /DAppVersion=1.1.0 /DOutputBaseFilename=GpuRoute-v1.1.0-Setup installer/GpuRoute.iss
-if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
+$tools = Get-Content artifacts/tools-new/provenance.json -Raw | ConvertFrom-Json
+./scripts/compile-candidate-installer.ps1 -Compiler ./artifacts/tools-new/inno-portable/ISCC.exe -ExpectedCompilerHash $tools.inno.compiler_sha256 -PackageDirectory $output
 $exe = Join-Path $runtime 'GpuRoute.exe'
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
 ./scripts/verify-final-ui.ps1 -Exe $exe -ExpectedHash $hash -RuntimeDirectory $runtime -Output artifacts/ui-final-new -Samples 10
+./scripts/verify-candidate-matrix.ps1 -Exe $exe -ExpectedHash $hash -Output artifacts/matrix-new -IncludeReadOnly
+./scripts/export-acceptance-evidence.ps1 -UiSummary artifacts/ui-final-new/summary.json -PackageDirectory $output -Contracts artifacts/contracts-new/contracts.json -ToolProvenance artifacts/tools-new/provenance.json -Output artifacts/evidence-new.json
 ```
 
 Native commands require checked exit codes. GUI subsystem processes use
@@ -48,8 +50,13 @@ the upstream portable contract. actionlint's official release digest is pinned.
 
 ## Installer semantics and residual policy
 
-- Production AppId remains `{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}`.
-  Inno uses it for uninstall-log continuity and the `_is1` registry identity.
+- The production **raw declaration** remains `AppId={{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}`.
+  Inno escapes only `{{`, not the closing braces. The historical **effective**
+  AppId is `{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}` (two closing braces), and
+  its uninstall key is `{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}_is1`.
+  Preserve this exact identity for upgrade/uninstall-log continuity; do not
+  "correct" it to the GUID-shaped single-closing-brace value. The disposable
+  verifier's freshness/install/uninstall checks all use the effective identity.
 - Version defaults and compiler override are `1.1.0`; PE version is `1.1.0.0`.
 - Production shortcuts explicitly pass `--live`. Postinstall launch also does,
   but is **unchecked** and skipped when silent. None were executed here.
@@ -68,6 +75,16 @@ the upstream portable contract. actionlint's official release digest is pinned.
 - Thus safe preservation is intentional, **not a claim of zero upgrade
   residuals**. Actual v1.0.3 packaged contents/uninstall-log behavior need the VM
   test. PyInstaller temporary extraction files are not installer-owned files.
+
+Evidence export now fails closed unless standalone EXE equals staged/tested EXE,
+the entire ZIP entry/path/hash/size set equals the runtime manifest, the UI runtime
+inventory equals that manifest, and `installer-compile.json` binds the exact
+runtime manifest, compiler hash/invocation/success and installer result hash/size.
+The compiler record retains the absolute arguments under ignored artifacts; the
+tracked export replaces machine-local paths with explicit package-role placeholders.
+Always compile with the wrapper above; an independently hashed old installer is
+not evidence for a newly tested build. These records prove engineering build
+correlation, not artifact signing or native installer lifecycle acceptance.
 
 ## Real fresh/upgrade/uninstall acceptance (external)
 
@@ -101,6 +118,7 @@ the operator's normal tooling; no production-host cleanup commands are supplied.
 ## Primary documentation
 
 - [AppId and uninstall continuity](https://jrsoftware.org/ishelp/topic_setup_appid.htm)
+- [Constants: only the opening brace needs doubling](https://jrsoftware.org/ishelp/topic_consts.htm)
 - [InstallDelete runs first](https://jrsoftware.org/ishelp/topic_installdeletesection.htm)
 - [Icons Parameters](https://jrsoftware.org/ishelp/topic_iconssection.htm)
 - [Run Parameters and flags](https://jrsoftware.org/ishelp/topic_runsection.htm)

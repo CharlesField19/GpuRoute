@@ -30,6 +30,20 @@ pub struct Icons {
     tick: u64,
 }
 impl Icons {
+    #[cfg(test)]
+    pub fn inert() -> Self {
+        let (_tx, rx) = mpsc::sync_channel(1);
+        Self {
+            tx: None,
+            rx,
+            handle: None,
+            cancel: CancelToken::default(),
+            generation: 0,
+            pending: HashSet::new(),
+            cache: HashMap::new(),
+            tick: 0,
+        }
+    }
     pub fn new(ctx: egui::Context) -> std::io::Result<Self> {
         let (tx, requests) = mpsc::sync_channel::<Request>(QUEUE);
         let (results, rx) = mpsc::sync_channel(QUEUE);

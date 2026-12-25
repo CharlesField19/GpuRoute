@@ -37,6 +37,22 @@ fn text(zh: bool, chinese: &str, english: &str) -> String {
     if zh { chinese } else { english }.into()
 }
 
+#[derive(Clone)]
+struct ContextSnapshot {
+    response: egui::Response,
+    target: AppTarget,
+    selected: Vec<AppIdentity>,
+}
+#[cfg(test)]
+struct RowProbe {
+    key: AppIdentity,
+    rect: egui::Rect,
+    name: egui::Response,
+    clip: egui::Rect,
+    gpu: egui::Rect,
+    inherited: egui::Rect,
+}
+
 pub struct Application {
     c: Controller,
     options: Options,
@@ -74,6 +90,14 @@ pub struct Application {
     restart_required: bool,
     exit_ready: bool,
     last_search_text: String,
+    context: Option<ContextSnapshot>,
+    renderer_gpus: Option<Vec<GpuAdapter>>,
+    #[cfg(test)]
+    row_probes: Vec<RowProbe>,
+    #[cfg(test)]
+    header_probes: Vec<egui::Rect>,
+    #[cfg(test)]
+    native_intents: Vec<(AppTarget, bool)>,
 }
 impl Application {
     pub fn new(
@@ -177,6 +201,14 @@ impl Application {
             restart_required: false,
             exit_ready: false,
             last_search_text: String::new(),
+            context: None,
+            renderer_gpus: None,
+            #[cfg(test)]
+            row_probes: Vec::new(),
+            #[cfg(test)]
+            header_probes: Vec::new(),
+            #[cfg(test)]
+            native_intents: Vec::new(),
         };
         app.apply_settings(&cc.egui_ctx);
         Ok(app)
@@ -276,6 +308,25 @@ impl Application {
         }
     }
     fn shortcuts(&mut self, ctx: &egui::Context) {
+        if ctx.is_context_menu_open()
+            || self.context.is_some()
+            || self.confirm_cleanup
+            || self.confirm_delete.is_some()
+            || self.c.busy
+            || ctx.input(|i| {
+                i.events.iter().any(|event| {
+                    matches!(
+                        event,
+                        egui::Event::PointerButton {
+                            button: egui::PointerButton::Secondary,
+                            ..
+                        }
+                    )
+                })
+            })
+        {
+            return;
+        }
         if ctx.input_mut(|i| {
             i.consume_key(egui::Modifiers::CTRL, egui::Key::F)
                 || i.consume_key(egui::Modifiers::CTRL, egui::Key::K)
@@ -312,6 +363,11 @@ impl Application {
     fn header(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
         let writable = self.c.mode.writable() && !self.c.busy && !self.c.closing;
+        let search_enabled = !self.c.busy
+            && !self.c.closing
+            && self.context.is_none()
+            && !self.confirm_cleanup
+            && self.confirm_delete.is_none();
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -400,50 +456,56 @@ impl Application {
                     }
                 });
                 ui.add_space(5.0);
-                ui.horizontal(|ui| {
-                    let search = ui.add_sized(
-                        [300.0, 28.0],
-                        egui::TextEdit::singleline(&mut self.c.search)
-                            .id_salt("search")
-                            .hint_text(text(
-                                zh,
-                                "搜索应用、发布者、路径 · Ctrl+F",
-                                "Search apps, publisher, path · Ctrl+F",
-                            )),
-                    );
-                    if self.search_focus {
-                        search.request_focus();
-                        self.search_focus = false;
-                        self.table_focus = false;
-                    }
-                    if search.has_focus() {
-                        self.table_focus = false;
-                        if ui.input_mut(|i| {
-                            i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
-                        }) {
-                            search.surrender_focus();
-                            self.table_focus = true;
-                            self.scroll_to = self.c.navigate(1, false);
+                ui.add_enabled_ui(search_enabled, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let search = ui.add_sized(
+                            [300.0_f32.min(ui.available_width()), 28.0],
+                            egui::TextEdit::singleline(&mut self.c.search)
+                                .id_salt("search")
+                                .hint_text(text(
+                                    zh,
+                                    "搜索应用、发布者、路径 · Ctrl+F",
+                                    "Search apps, publisher, path · Ctrl+F",
+                                )),
+                        );
+                        if search_enabled && self.search_focus {
+                            search.request_focus();
+                            self.search_focus = false;
+                            self.table_focus = false;
                         }
-                    }
-                    if search.changed() && self.last_search_text != self.c.search {
-                        self.c.refilter();
-                        self.last_search_text = self.c.search.clone();
-                    }
-                    for (filter, ch, en) in [
-                        (Filter::All, "全部", "All"),
-                        (Filter::Assigned, "已指定", "Assigned"),
-                        (Filter::Unassigned, "未指定", "Unassigned"),
-                    ] {
-                        if ui
-                            .selectable_label(self.c.filter == filter, text(zh, ch, en))
-                            .clicked()
+                        if search_enabled && search.has_focus() {
+                            self.table_focus = false;
+                            if ui.input_mut(|i| {
+                                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
+                            }) {
+                                search.surrender_focus();
+                                self.table_focus = true;
+                                self.scroll_to = self.c.navigate(1, false);
+                            }
+                        }
+                        if search_enabled
+                            && search.changed()
+                            && self.last_search_text != self.c.search
                         {
-                            self.c.filter = filter;
-                            self.c.refilter()
+                            self.c.refilter();
+                            self.last_search_text = self.c.search.clone();
                         }
-                    }
-                    ui.label(format!("{} / {}", self.c.visible.len(), self.c.apps.len()));
+                        for (filter, ch, en) in [
+                            (Filter::All, "全部", "All"),
+                            (Filter::Assigned, "已指定", "Assigned"),
+                            (Filter::Unassigned, "未指定", "Unassigned"),
+                        ] {
+                            let response =
+                                ui.selectable_label(self.c.filter == filter, text(zh, ch, en));
+                            #[cfg(test)]
+                            self.header_probes.push(response.rect);
+                            if response.clicked() {
+                                self.c.filter = filter;
+                                self.c.refilter()
+                            }
+                        }
+                        ui.label(format!("{} / {}", self.c.visible.len(), self.c.apps.len()));
+                    })
                 });
                 ui.horizontal_wrapped(|ui| {
                     if ui
@@ -455,7 +517,7 @@ impl Application {
                     {
                         self.start_scan(ctx)
                     }
-                    if self.c.busy && ui.button(text(zh, "取消扫描", "Cancel scan")).clicked() {
+                    if self.c.busy && ui.button(text(zh, "取消任务", "Cancel task")).clicked() {
                         self.c.cancelled = true;
                         if let Some(job) = &self.job {
                             job.cancel.cancel()
@@ -542,9 +604,7 @@ impl Application {
                                 .clicked()
                             {
                                 let keys: Vec<_> = self.c.selected.iter().cloned().collect();
-                                for key in keys {
-                                    self.c.assign(&key, mode.clone())
-                                }
+                                self.c.start_batch(&keys, BatchAction::Assign(mode));
                             }
                         }
                         if ui
@@ -563,6 +623,8 @@ impl Application {
         });
     }
     fn table(&mut self, ui: &mut egui::Ui) {
+        #[cfg(test)]
+        self.row_probes.clear();
         let zh = self.zh();
         let row_height = self.c.settings.font_size as f32 + 20.0;
         let width = ui.available_width();
@@ -617,6 +679,10 @@ impl Application {
                     egui::vec2(ui.available_width(), row_height),
                     egui::Sense::hover(),
                 );
+                // Only the allocation above advances the virtual-list parent.
+                let mut row_ui =
+                    ui.new_child(egui::UiBuilder::new().id_salt(("row", &key)).max_rect(rect));
+                let ui = &mut row_ui;
                 if selected {
                     ui.painter()
                         .rect_filled(rect, 3.0, ui.visuals().selection.bg_fill);
@@ -641,18 +707,33 @@ impl Application {
                         ui.put(cell(0), egui::Label::new("□"));
                     }
                 }
+                ui.put(
+                    cell(1),
+                    egui::Button::new(&app.name)
+                        .sense(egui::Sense::hover())
+                        .selected(selected)
+                        .frame(false)
+                        .truncate(),
+                );
                 let response = ui
-                    .put(
+                    .interact(
                         cell(1),
-                        egui::Button::new(&app.name)
-                            .selected(selected)
-                            .frame(false)
-                            .truncate(),
+                        egui::Id::new(("app-name", &key)),
+                        egui::Sense::click(),
                     )
                     .on_hover_text(format!(
                         "{}\n{} {}\n{:?}\n{}\n{}",
                         app.name, app.publisher, app.version, app.source, path, app.preference.raw
                     ));
+                #[cfg(test)]
+                self.row_probes.push(RowProbe {
+                    key: key.clone(),
+                    rect,
+                    name: response.clone(),
+                    clip: ui.clip_rect().intersect(cell(2)),
+                    gpu: cell(2),
+                    inherited: ui.clip_rect(),
+                });
                 let old = app.preference.mode.clone();
                 let label = self.c.mode_label(&old, zh);
                 let running = app.is_running;
@@ -660,10 +741,27 @@ impl Application {
                 let size = app.size_mb;
                 let target = app.target.clone();
                 let mut mode = old.clone();
+                let table_clip = ui.clip_rect();
                 ui.scope_builder(egui::UiBuilder::new().max_rect(cell(2)), |ui| {
-                    ui.set_clip_rect(cell(2));
+                    ui.set_clip_rect(ui.clip_rect().intersect(cell(2)));
+                    #[cfg(test)]
+                    {
+                        self.row_probes.last_mut().unwrap().clip = ui.clip_rect();
+                    }
+                    // egui's proximity hit testing can otherwise pick a clipped
+                    // control a few points beyond the viewport. Existing popups
+                    // retain their own input. Do not disable controls just
+                    // because the mouse is elsewhere during keyboard navigation.
+                    let inside = ui.input(|i| {
+                        !i.events
+                            .iter()
+                            .any(|e| matches!(e, egui::Event::PointerButton { .. }))
+                            || i.pointer
+                                .interact_pos()
+                                .is_none_or(|p| table_clip.contains(p))
+                    }) || ui.memory(|m| m.any_popup_open());
                     ui.add_enabled_ui(
-                        self.c.mode.writable() && !self.c.busy && !self.c.closing,
+                        inside && self.c.mode.writable() && !self.c.busy && !self.c.closing,
                         |ui| {
                             egui::ComboBox::from_id_salt((&key, "gpu"))
                                 .width(cell(2).width() - 8.0)
@@ -733,89 +831,116 @@ impl Application {
                     self.table_focus = true;
                     self.c.select(row, false, false)
                 }
-                response.context_menu(|ui| {
-                    if ui
-                        .button(text(zh, "复制完整路径", "Copy full path"))
-                        .clicked()
-                    {
-                        ui.ctx().copy_text(path.clone());
-                        ui.close_menu()
-                    }
-                    let real = !self.options.readonly_output && self.c.mode != Mode::Preview;
-                    let existing = match &target {
-                        AppTarget::FilePath(p) => Path::new(p).is_file(),
-                        AppTarget::ApplicationId(_) => true,
-                    };
-                    if ui
-                        .add_enabled(
-                            real && existing && !self.c.busy,
-                            egui::Button::new(text(zh, "启动程序", "Launch application")),
-                        )
-                        .clicked()
-                    {
-                        native_action = Some((target.clone(), true));
-                        ui.close_menu()
-                    }
-                    if ui
-                        .add_enabled(
-                            real && existing
-                                && matches!(target, AppTarget::FilePath(_))
-                                && !self.c.busy,
-                            egui::Button::new(text(zh, "打开所在位置", "Open location")),
-                        )
-                        .clicked()
-                    {
-                        native_action = Some((target.clone(), false));
-                        ui.close_menu()
-                    }
-                    ui.separator();
-                    for (_, option) in &options {
-                        if ui
-                            .add_enabled(
-                                self.c.mode.writable()
-                                    && !self.c.busy
-                                    && !self.options.readonly_output,
-                                egui::Button::new(self.c.mode_label(option, zh)),
-                            )
-                            .clicked()
-                        {
-                            for selected in &self.c.selected {
-                                actions.push((selected.clone(), option.clone()));
-                            }
-                            ui.close_menu()
-                        }
-                    }
+                if response.secondary_clicked() {
+                    let mut response = response;
+                    response.id = egui::Id::new("app-context-owner");
+                    self.context = Some(ContextSnapshot {
+                        response,
+                        target,
+                        selected: self.c.selected.iter().cloned().collect(),
+                    });
+                }
+            }
+        });
+        // Render from the retained owner, not from whichever virtual row now
+        // occupies its old position. Scroll/filter may remove the origin row.
+        if let Some(snapshot) = self.context.clone() {
+            let target = snapshot.target;
+            let path = target.storage_name().to_owned();
+            let mut response = snapshot.response;
+            // Refresh input flags from this frame while keeping identity/geometry.
+            if !response.secondary_clicked() || response.context_menu_opened() {
+                response = ui.interact(egui::Rect::NOTHING, response.id, egui::Sense::hover());
+            }
+            response.context_menu(|ui| {
+                if ui
+                    .button(text(zh, "复制完整路径", "Copy full path"))
+                    .clicked()
+                {
+                    ui.ctx().copy_text(path.clone());
+                    ui.close_menu()
+                }
+                let real = !self.options.readonly_output && self.c.mode != Mode::Preview;
+                let existing = match &target {
+                    AppTarget::FilePath(p) => Path::new(p).is_file(),
+                    AppTarget::ApplicationId(_) => true,
+                };
+                if ui
+                    .add_enabled(
+                        real && existing && !self.c.busy,
+                        egui::Button::new(text(zh, "启动程序", "Launch application")),
+                    )
+                    .clicked()
+                {
+                    native_action = Some((target.clone(), true));
+                    ui.close_menu()
+                }
+                if ui
+                    .add_enabled(
+                        real && existing
+                            && matches!(target, AppTarget::FilePath(_))
+                            && !self.c.busy,
+                        egui::Button::new(text(zh, "打开所在位置", "Open location")),
+                    )
+                    .clicked()
+                {
+                    native_action = Some((target.clone(), false));
+                    ui.close_menu()
+                }
+                ui.separator();
+                for (_, option) in &options {
                     if ui
                         .add_enabled(
                             self.c.mode.writable() && !self.c.busy && !self.options.readonly_output,
-                            egui::Button::new(text(
-                                zh,
-                                "删除完整记录（含附加标志）",
-                                "Delete full record (including extra flags)",
-                            )),
+                            egui::Button::new(self.c.mode_label(option, zh)),
                         )
                         .clicked()
                     {
-                        deletes.extend(self.c.selected.iter().cloned());
+                        for selected in &snapshot.selected {
+                            actions.push((selected.clone(), option.clone()));
+                        }
                         ui.close_menu()
                     }
-                });
+                }
+                if ui
+                    .add_enabled(
+                        self.c.mode.writable() && !self.c.busy && !self.options.readonly_output,
+                        egui::Button::new(text(
+                            zh,
+                            "删除完整记录（含附加标志）",
+                            "Delete full record (including extra flags)",
+                        )),
+                    )
+                    .clicked()
+                {
+                    deletes.extend(snapshot.selected.iter().cloned());
+                    ui.close_menu()
+                }
+            });
+            if !response.context_menu_opened() {
+                self.context = None;
             }
-        });
-        for (key, mode) in actions {
-            self.c.assign(&key, mode)
+        }
+        if let Some((_, mode)) = actions.first() {
+            let keys: Vec<_> = actions.iter().map(|(key, _)| key.clone()).collect();
+            self.c.start_batch(&keys, BatchAction::Assign(mode.clone()));
         }
         if !deletes.is_empty() {
             self.confirm_delete = Some(deletes)
         }
         if let Some((target, launch)) = native_action {
-            let result = if launch {
-                gpuroute::windows::system::launch(&target)
-            } else {
-                gpuroute::windows::system::open_location(&target)
-            };
-            if let Err(e) = result {
-                self.c.error = Some(e)
+            #[cfg(test)]
+            self.native_intents.push((target, launch));
+            #[cfg(not(test))]
+            {
+                let result = if launch {
+                    gpuroute::windows::system::launch(&target)
+                } else {
+                    gpuroute::windows::system::open_location(&target)
+                };
+                if let Err(e) = result {
+                    self.c.error = Some(e)
+                }
             }
         }
         if self.first_list_ms.is_none() && !self.c.apps.is_empty() {
@@ -832,6 +957,16 @@ impl Application {
     }
     fn settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let zh = self.zh();
+        if self.renderer_gpus.is_none() {
+            let mut scan = gpuroute::scanner::ScanContext::new(Default::default());
+            self.renderer_gpus = Some(match gpuroute::windows::system::enumerate_gpus(&mut scan) {
+                Ok(gpus) => gpus,
+                Err(error) => {
+                    self.c.error = Some(format!("Renderer inventory: {error}"));
+                    Vec::new()
+                }
+            });
+        }
         let mut candidate = ctx
             .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
             .unwrap_or_else(|| self.c.settings.clone());
@@ -963,7 +1098,7 @@ impl Application {
                             "auto".into(),
                             text(zh, "自动", "Auto"),
                         );
-                        for gpu in &self.c.gpus {
+                        for gpu in self.renderer_gpus.iter().flatten() {
                             if is_full_adapter_id(&gpu.adapter_id) {
                                 ui.selectable_value(
                                     &mut candidate.render_gpu,
@@ -974,9 +1109,9 @@ impl Application {
                         }
                         if candidate.render_gpu != "auto"
                             && !self
-                                .c
-                                .gpus
+                                .renderer_gpus
                                 .iter()
+                                .flatten()
                                 .any(|g| g.adapter_id == candidate.render_gpu)
                         {
                             ui.colored_label(
@@ -988,7 +1123,9 @@ impl Application {
                                 ),
                             );
                         }
-                    });
+                    })
+                    .response
+                    .on_hover_text(text(zh, "重复硬件 ID 只在唯一连接桌面时可选择；不会静默换卡。", "Duplicate hardware IDs require one desktop-attached adapter; never silently selects another GPU."));
                 ui.end_row();
             });
         ui.add_space(10.0);
@@ -1070,6 +1207,18 @@ impl Application {
         }
     }
     fn persist_settings(&mut self, candidate: AppSettings, ctx: &egui::Context) {
+        if candidate.render_gpu != self.c.settings.render_gpu
+            && candidate.render_gpu != "auto"
+            && !self
+                .renderer_gpus
+                .iter()
+                .flatten()
+                .any(|g| g.adapter_id.eq_ignore_ascii_case(&candidate.render_gpu))
+        {
+            self.c.error =
+                Some("Renderer selection must come from the actual native inventory".into());
+            return;
+        }
         let old = &self.c.settings;
         let restart = old.ui_font != candidate.ui_font
             || old.mono_font != candidate.mono_font
@@ -1118,9 +1267,7 @@ impl Application {
                 ));
                 ui.horizontal(|ui| {
                     if ui.button(text(zh, "确认删除", "Confirm delete")).clicked() {
-                        for key in &keys {
-                            self.c.delete(key)
-                        }
+                        self.c.start_batch(&keys, BatchAction::Delete);
                         self.confirm_delete = None
                     }
                     if ui.button(text(zh, "取消", "Cancel")).clicked() {
@@ -1268,6 +1415,27 @@ impl eframe::App for Application {
             }
         }
         self.receive(ctx);
+        if self.c.batch.is_some() {
+            self.c
+                .step_batch(if self.c.mode == Mode::Preview { 32 } else { 1 });
+            if let Some(batch) = &self.c.batch {
+                self.progress = format!(
+                    "Batch {}/{} · {} failed",
+                    batch.completed, batch.total, batch.failed
+                );
+                ctx.request_repaint();
+            } else {
+                self.progress = if self.c.cancelled {
+                    text(
+                        self.zh(),
+                        "已取消；已完成的更改保留",
+                        "Cancelled; completed changes retained",
+                    )
+                } else {
+                    text(self.zh(), "批量操作结束", "Batch finished")
+                };
+            }
+        }
         for event in ctx.input(|i| i.events.clone()) {
             if let egui::Event::Screenshot { image, .. } = event {
                 if let Some(directory) = &self.options.output {
@@ -1436,6 +1604,479 @@ fn save_bmp(path: &Path, image: &egui::ColorImage) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn fixture() -> Application {
+        let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
+        c.apps = demo_rows(5000, true);
+        // No icon/native IO in raw-input tests.
+        for app in &mut c.apps {
+            app.target = AppTarget::ApplicationId(app.target.storage_name().to_owned());
+        }
+        c.refilter();
+        Application {
+            c,
+            options: Options::parse(&[]).unwrap(),
+            icons: Icons::inert(),
+            job: None,
+            terminal: None,
+            started: Instant::now(),
+            first_ui_ms: None,
+            first_list_ms: None,
+            scan_ms: None,
+            scan_started: None,
+            adapter: String::new(),
+            device_type: String::new(),
+            font_diagnostic: String::new(),
+            fonts: None,
+            settings_page: false,
+            confirm_cleanup: false,
+            confirm_delete: None,
+            progress: String::new(),
+            search_focus: false,
+            table_focus: true,
+            scroll_to: None,
+            system_zh: false,
+            system_animations: false,
+            frames: 10,
+            smoke_stage: 0,
+            smoke_passed: false,
+            screenshot_requested: false,
+            screenshot_saved: false,
+            smoke_search_ms: 0.0,
+            ready_at: None,
+            first_list_from_ready_ms: None,
+            search_at: None,
+            search_to_next_ui_ms: None,
+            restart_required: false,
+            exit_ready: false,
+            last_search_text: String::new(),
+            context: None,
+            renderer_gpus: Some(vec![]),
+            row_probes: vec![],
+            header_probes: vec![],
+            native_intents: vec![],
+        }
+    }
+    fn frame(
+        app: &mut Application,
+        ctx: &egui::Context,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(940.0, 600.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                app.shortcuts(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| app.table(ui));
+            },
+        )
+    }
+    fn click(
+        app: &mut Application,
+        ctx: &egui::Context,
+        pos: egui::Pos2,
+        button: egui::PointerButton,
+    ) -> egui::FullOutput {
+        frame(
+            app,
+            ctx,
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        frame(
+            app,
+            ctx,
+            vec![egui::Event::PointerButton {
+                pos,
+                button,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        )
+    }
+    fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }
+    }
+    fn text_position(output: &egui::FullOutput, text: &str) -> egui::Pos2 {
+        output
+            .shapes
+            .iter()
+            .find_map(|s| {
+                if let egui::Shape::Text(t) = &s.shape {
+                    (t.galley.job.text == text).then_some(t.pos + t.galley.size() * 0.5)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| panic!("Missing menu text {text}"))
+    }
+    #[test]
+    fn raw_context_menu_freezes_assignment_and_copy_owner_across_keyboard_scroll_filter() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        frame(&mut app, &ctx, vec![]);
+        let pos = app.row_probes[2].name.rect.center();
+        click(&mut app, &ctx, pos, egui::PointerButton::Secondary);
+        assert!(ctx.is_context_menu_open());
+        let owner = app.context.as_ref().unwrap().clone();
+        let selection = app.c.selected.clone();
+        let focus = app.c.focused.clone();
+        frame(
+            &mut app,
+            &ctx,
+            vec![
+                key(egui::Key::A, egui::Modifiers::CTRL),
+                key(egui::Key::ArrowDown, egui::Modifiers::NONE),
+            ],
+        );
+        assert_eq!(app.c.selected, selection);
+        assert_eq!(app.c.focused, focus);
+        // Force virtual origin out of view while the menu is open.
+        app.scroll_to = Some(4000);
+        app.c.search = "设计工具".into();
+        app.c.refilter();
+        let output = frame(&mut app, &ctx, vec![]);
+        assert_eq!(app.context.as_ref().unwrap().target, owner.target);
+        assert_eq!(app.context.as_ref().unwrap().selected, owner.selected);
+        let high = text_position(&output, "High performance");
+        click(&mut app, &ctx, high, egui::PointerButton::Primary);
+        assert!(
+            app.c.batch.is_some(),
+            "menu={:?} high={high:?} owner={:?}",
+            ctx.is_context_menu_open(),
+            app.context.as_ref().map(|s| s.target.clone())
+        );
+        while app.c.batch.is_some() {
+            app.c.step_batch(32);
+        }
+        assert_eq!(
+            app.c
+                .apps
+                .iter()
+                .filter(|a| a.preference.mode == PreferenceMode::HighPerformance)
+                .count(),
+            1001
+        ); // 1000 original, one new owner
+        assert_eq!(
+            app.c
+                .apps
+                .iter()
+                .find(|a| a.target == owner.target)
+                .unwrap()
+                .preference
+                .mode,
+            PreferenceMode::HighPerformance
+        );
+        // Reopen and test the actual clipboard command, never launch a process.
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.search.clear();
+        app.c.refilter();
+        app.scroll_to = Some(0);
+        frame(&mut app, &ctx, vec![]);
+        frame(&mut app, &ctx, vec![]);
+        let pos = app.row_probes[2].name.rect.center();
+        click(&mut app, &ctx, pos, egui::PointerButton::Secondary);
+        let path = app
+            .context
+            .as_ref()
+            .unwrap()
+            .target
+            .storage_name()
+            .to_owned();
+        let output = frame(
+            &mut app,
+            &ctx,
+            vec![key(egui::Key::A, egui::Modifiers::CTRL)],
+        );
+        let output = click(
+            &mut app,
+            &ctx,
+            text_position(&output, "Copy full path"),
+            egui::PointerButton::Primary,
+        );
+        assert!(output
+            .platform_output
+            .commands
+            .iter()
+            .any(|c| matches!(c,egui::OutputCommand::CopyText(t) if *t==path)));
+    }
+    #[test]
+    fn actual_virtual_rows_have_exact_stride_stable_ids_and_intersected_clip() {
+        for font in [11, 20] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.c.settings.font_size = font;
+            apply_runtime(&ctx, &app.c.settings, false);
+            frame(&mut app, &ctx, vec![]);
+            let id = app.row_probes[2].name.id;
+            let identity = app.row_probes[2].key.clone();
+            for offset in [0, 2, 15, 140, 4200] {
+                app.scroll_to = Some(offset);
+                frame(&mut app, &ctx, vec![]);
+                for rows in app.row_probes.windows(2) {
+                    assert!(
+                        (rows[1].rect.top()
+                            - rows[0].rect.top()
+                            - (font as f32 + 20.0 + ctx.style().spacing.item_spacing.y))
+                            .abs()
+                            < 0.1
+                    );
+                }
+                for row in &app.row_probes {
+                    assert_eq!(row.clip, row.clip.intersect(row.gpu));
+                    assert_eq!(row.clip, row.clip.intersect(row.inherited));
+                }
+            }
+            app.c.search = "设计工具".into();
+            app.c.refilter();
+            app.scroll_to = Some(0);
+            frame(&mut app, &ctx, vec![]);
+            assert_eq!(
+                app.row_probes
+                    .iter()
+                    .find(|r| r.key == identity)
+                    .unwrap()
+                    .name
+                    .id,
+                id
+            );
+            let boundary = app
+                .row_probes
+                .iter()
+                .find(|r| r.gpu.bottom() > r.clip.bottom())
+                .unwrap();
+            let pos = egui::pos2(boundary.gpu.center().x, boundary.clip.bottom() + 2.0);
+            click(&mut app, &ctx, pos, egui::PointerButton::Primary);
+            assert!(
+                !ctx.memory(|m| m.any_popup_open()),
+                "clipped overscan combo captured outside input: {pos:?}"
+            );
+        }
+    }
+    #[test]
+    fn raw_menu_launch_and_location_emit_only_frozen_intents_never_external_actions() {
+        for (label, launch) in [("Launch application", true), ("Open location", false)] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.c.mode = Mode::ReadOnly;
+            app.c.apps[0].target = AppTarget::FilePath(
+                std::env::current_exe()
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+            app.c.refilter();
+            frame(&mut app, &ctx, vec![]);
+            let pos = app.row_probes[0].name.rect.center();
+            click(&mut app, &ctx, pos, egui::PointerButton::Secondary);
+            let target = app.context.as_ref().unwrap().target.clone();
+            let output = frame(
+                &mut app,
+                &ctx,
+                vec![
+                    key(egui::Key::A, egui::Modifiers::CTRL),
+                    key(egui::Key::ArrowDown, egui::Modifiers::NONE),
+                ],
+            );
+            app.scroll_to = Some(4000);
+            frame(&mut app, &ctx, vec![]);
+            click(
+                &mut app,
+                &ctx,
+                text_position(&output, label),
+                egui::PointerButton::Primary,
+            );
+            assert_eq!(app.native_intents, vec![(target, launch)]);
+        }
+    }
+    #[test]
+    fn raw_bulk_header_cancel_and_dialog_input_own_the_frozen_batch() {
+        fn run(
+            app: &mut Application,
+            ctx: &egui::Context,
+            events: Vec<egui::Event>,
+        ) -> egui::FullOutput {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1220.0, 760.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    app.shortcuts(ctx);
+                    app.header(ctx);
+                    egui::CentralPanel::default().show(ctx, |ui| app.table(ui));
+                },
+            )
+        }
+        fn press(app: &mut Application, ctx: &egui::Context, pos: egui::Pos2) -> egui::FullOutput {
+            run(
+                app,
+                ctx,
+                vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed: true,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            );
+            run(
+                app,
+                ctx,
+                vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            )
+        }
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.search = "设计工具".into();
+        app.c.refilter();
+        run(&mut app, &ctx, vec![]);
+        let output = run(
+            &mut app,
+            &ctx,
+            vec![key(egui::Key::A, egui::Modifiers::CTRL)],
+        );
+        assert_eq!(app.c.selected.len(), 1250);
+        let filters = app.c.filter_count;
+        press(&mut app, &ctx, text_position(&output, "High"));
+        assert_eq!(app.c.batch.as_ref().unwrap().total, 1250);
+        app.c.step_batch(32);
+        assert_eq!(app.c.batch.as_ref().unwrap().completed, 32);
+        let after_first_chunk = app.c.apps.clone();
+        let output = run(&mut app, &ctx, vec![]);
+        press(&mut app, &ctx, text_position(&output, "Assigned"));
+        assert_eq!(app.c.filter, Filter::All);
+        assert_eq!(app.c.filter_count, filters);
+        let output = run(&mut app, &ctx, vec![]);
+        press(&mut app, &ctx, text_position(&output, "Cancel task"));
+        assert!(app.c.cancelled);
+        app.c.step_batch(32);
+        assert!(!app.c.busy);
+        assert_eq!(app.c.filter_count, filters + 1);
+        assert_eq!(app.c.apps, after_first_chunk);
+        app.confirm_delete = Some(app.c.selected.iter().cloned().collect());
+        let frozen = app.confirm_delete.clone();
+        let selected = app.c.selected.clone();
+        let focus = app.c.focused.clone();
+        run(
+            &mut app,
+            &ctx,
+            vec![
+                key(egui::Key::A, egui::Modifiers::CTRL),
+                key(egui::Key::ArrowDown, egui::Modifiers::NONE),
+                key(egui::Key::F5, egui::Modifiers::NONE),
+            ],
+        );
+        assert_eq!(app.confirm_delete, frozen);
+        assert_eq!(app.c.selected, selected);
+        assert_eq!(app.c.focused, focus);
+        assert!(!app.c.busy);
+    }
+    #[test]
+    fn header_filters_remain_reachable_at_minimum_viewport_scale_font_extrema() {
+        for scale in [80, 150] {
+            for size in [11, 20] {
+                let ctx = egui::Context::default();
+                let mut app = fixture();
+                app.c.settings.ui_scale = scale;
+                app.c.settings.font_size = size;
+                app.c.settings.language = "en_US".into();
+                apply_runtime(&ctx, &app.c.settings, false);
+                for _ in 0..2 {
+                    app.header_probes.clear();
+                    let _ = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(
+                                    940.0 / (scale as f32 / 100.0),
+                                    600.0 / (scale as f32 / 100.0),
+                                ),
+                            )),
+                            ..Default::default()
+                        },
+                        |ctx| app.header(ctx),
+                    );
+                }
+                assert_eq!(app.header_probes.len(), 3);
+                for rect in &app.header_probes {
+                    assert!(
+                        rect.left() >= 0.0 && rect.right() <= 940.0 / (scale as f32 / 100.0) + 1.0,
+                        "{scale}/{size}: {rect:?}"
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    fn isolated_renderer_settings_persist_and_resolve_after_restart_not_demo_inventory() {
+        use gpuroute::settings::ConfigService;
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        let mut scan = gpuroute::scanner::ScanContext::new(Default::default());
+        let actual = gpuroute::windows::system::enumerate_gpus(&mut scan).unwrap();
+        assert!(
+            !actual.is_empty(),
+            "This native-readonly renderer test requires an adapter"
+        );
+        app.renderer_gpus = Some(actual.clone());
+        let path = std::env::temp_dir().join("opencode").join(format!(
+            "gpuroute-renderer-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        app.c.config = Some(ConfigService::load(&path).unwrap());
+        let mut candidate = app.c.settings.clone();
+        candidate.render_gpu = "10DE&0002&00000002".into();
+        app.persist_settings(candidate, &ctx);
+        assert_eq!(app.c.settings.render_gpu, "auto");
+        assert!(!path.exists());
+        let mut candidate = app.c.settings.clone();
+        candidate.render_gpu = actual[0].adapter_id.clone();
+        app.persist_settings(candidate, &ctx);
+        assert!(app.restart_required);
+        let restarted = ConfigService::load(&path).unwrap();
+        assert_eq!(
+            super::super::startup::requested_renderer(&actual, &restarted.settings().render_gpu)
+                .unwrap()
+                .adapter_id,
+            actual[0].adapter_id
+        );
+        std::fs::remove_file(path).unwrap();
+    }
     #[test]
     fn runtime_theme_fonts_scale_and_animations_really_apply() {
         let ctx = egui::Context::default();

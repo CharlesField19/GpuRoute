@@ -6,10 +6,17 @@ param(
     [Parameter(Mandatory)][string]$Output
 )
 . "$PSScriptRoot\candidate-common.ps1"
+. "$PSScriptRoot\candidate-identity.ps1"
 if (Test-Path -LiteralPath $Output) { throw 'Evidence output already exists' }
 $ui = Get-Content -LiteralPath $UiSummary -Raw -Encoding UTF8 | ConvertFrom-Json
-$manifest = Get-Content -LiteralPath (Join-Path $PackageDirectory 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$manifest = Assert-PackageIdentity $PackageDirectory $ui
 if ($ui.sha256 -ne $manifest.sha256 -or $ui.runtime_bytes -ne $manifest.runtime_bytes -or $ui.samples_per_backend -lt 10) { throw 'Evidence identity/count mismatch' }
+foreach ($backend in @('hardware','software')) {
+    $samples=@($ui.samples | Where-Object backend -eq $backend)
+    $idle=@($ui.idle | Where-Object backend -eq $backend)
+    if ($samples.Count -ne $ui.samples_per_backend -or @($samples.sample | Sort-Object -Unique).Count -ne $samples.Count -or $idle.Count -ne 1) { throw 'Incomplete/duplicate UI samples or idle records' }
+    foreach ($record in @($samples)+@($idle)) { if ($record.sha256 -ne $ui.sha256) { throw 'Mixed-build UI sample/idle record' } }
+}
 $exe = Join-Path $PackageDirectory 'GpuRoute\GpuRoute.exe'
 Assert-CandidateHash $exe $ui.sha256
 $pe = & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $exe
@@ -33,8 +40,14 @@ $artifacts = @(foreach ($name in @('GpuRoute-v1.1.0-win64.exe','GpuRoute-v1.1.0-
 })
 $contract = Get-Content -LiteralPath $Contracts -Raw -Encoding UTF8 | ConvertFrom-Json
 $tools = Get-Content -LiteralPath $ToolProvenance -Raw -Encoding UTF8 | ConvertFrom-Json
+$compile = Assert-InstallerCompile $PackageDirectory $manifest
+$invocation = $compile.invocation -replace '/DRuntimeSource="[^"]+"','/DRuntimeSource="<same-package-runtime>"' -replace '/O"[^"]+"','/O"<same-package-output>"' -replace '"[^"]*GpuRoute\.iss"','"installer/GpuRoute.iss"'
+if ($invocation -match '[A-Za-z]:[\\/]|\\\\') { throw 'Unsanitized compiler invocation; no evidence written' }
+$compile = $compile | Select-Object runtime_manifest_sha256,staged_exe_sha256,compiler_sha256,script_sha256,exit_code,elapsed_ms,installer_sha256,installer_bytes
+$compile | Add-Member -NotePropertyName invocation -NotePropertyValue $invocation
 $report = [PSCustomObject]@{
-    schema_version=1; release_status='BLOCKED_NOT_ACCEPTED'; source_base='6b13415 plus Task4 owned changes'
+    schema_version=2; release_status='BLOCKED_NOT_ACCEPTED'; source_base='795fc4d plus coordinated final-review fixes'
+    installer_compile=$compile
     sha256=$ui.sha256; artifacts=$artifacts; pe=$pe; runtime_bytes=$ui.runtime_bytes; runtime_files=$ui.runtime_files
     os=$ui.os; cpu=$ui.cpu; logical_processors=$ui.logical_processors; measured_utc=$ui.measured_utc
     samples_per_backend=$ui.samples_per_backend
@@ -47,7 +60,7 @@ $report = [PSCustomObject]@{
         @{gate='First interactive and actual input-to-present latency';status='NOT_MEASURED'},
         @{gate='Cold boot/cache startup distribution';status='NOT_MEASURED'},
         @{gate='Native high-DPI/UI-scale boundary and manual scroll/input matrix';status='UNAVAILABLE_NOT_PASSED'},
-        @{gate='Independent Task4 and whole-branch review';status='PENDING_CONTROLLER'}
+        @{gate='Independent re-review of coordinated final fix wave';status='PENDING_CONTROLLER'}
     )
     scope='Whitelisted sanitized engineering evidence, not release approval. No machine/user paths or hostnames. Warm-cache CPU callback/controller markers are not first-interactive/input-to-present. WDDM PID-correlated values are separate overlapping counters at one instant, not peak or additive process memory. Runtime sum includes every bundled file and all embedded code/notices; clean/transitive prerequisites still need external validation.'
 }

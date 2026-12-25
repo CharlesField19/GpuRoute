@@ -20,6 +20,7 @@ Reject 'missing expected build hash' { Assert-CandidateHash $text '' }
 Reject 'non-PE executable rejected' { & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $text }
 Reject 'fewer than ten samples rejected' { & "$PSScriptRoot\verify-final-ui.ps1" -Exe unused -ExpectedHash ('0' * 64) -RuntimeDirectory unused -Output unused -Samples 9 }
 Reject 'unknown package renderer rejected' { & "$PSScriptRoot\package-candidate.ps1" -Output unused -SmokeBackend invalid }
+Reject 'installer refuses host without disposable acknowledgement' { & "$PSScriptRoot\test-installer-disposable.ps1" -Installer unused -ExpectedInstallerHash ('0'*64) -ExpectedExeHash ('0'*64) -OldInstaller unused -ExpectedOldInstallerHash ('0'*64) -Output unused }
 Add-Type -AssemblyName System.Drawing
 $fixture = Join-Path $Output 'fixture'
 New-Item -ItemType Directory -Path $fixture | Out-Null
@@ -38,6 +39,10 @@ Save-State
 Move-Item (Join-Path $fixture 'application.bmp') (Join-Path $fixture 'saved.bmp')
 Reject 'missing screenshot bytes' { Read-CandidateSmoke $fixture 5000 'hardware' }
 $shell = (Get-Process -Id $PID).Path
+$child = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-NonInteractive','-Command','exit 0') -RedirectStandardOutput (Join-Path $Output 'redirected-success.out') -RedirectStandardError (Join-Path $Output 'redirected-success.err') -PassThru
+Wait-CandidateProcess $child 10000
+$child = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-NonInteractive','-Command','exit 7') -RedirectStandardOutput (Join-Path $Output 'redirected-failure.out') -RedirectStandardError (Join-Path $Output 'redirected-failure.err') -PassThru
+Reject 'redirected compiler-like nonzero exit' { Wait-CandidateProcess $child 10000 }
 $child = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-NonInteractive','-Command','exit 7') -PassThru
 Reject 'GUI-safe checked nonzero exit contract' { Wait-CandidateProcess $child 10000 }
 $child = Start-Process -FilePath $shell -ArgumentList @('-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 10') -PassThru
@@ -55,5 +60,6 @@ $installer = Get-Content -LiteralPath "$PSScriptRoot\..\installer\GpuRoute.iss" 
 if ($installer -notmatch 'AppId=\{\{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11\}\}' -or
     $installer -match '\[InstallDelete\]|\[UninstallDelete\]|\[Registry\]' -or
     @([regex]::Matches($installer, 'Parameters: "--live"')).Count -ne 3 -or $installer -notmatch 'skipifsilent unchecked') { throw 'Installer static identity/safety/launch contract failed' }
-[PSCustomObject]@{ status='PASS'; negative_cases=$checks; distribution='median=5.5 nearest-rank-P95=10 for 1..10'; workflow='read-only, no publication path'; installer='STATIC ONLY; stable AppId, explicit live shortcuts, no user-data deletion'; scope='Synthetic contracts only, NOT native installer or OS acceptance' } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $Output 'contracts.json') -Encoding UTF8
+& "$PSScriptRoot\test-evidence-contracts.ps1" -Output (Join-Path $Output 'same-build')
+[PSCustomObject]@{ status='PASS'; negative_cases=$checks; same_build=(Get-Content -LiteralPath (Join-Path $Output 'same-build\contracts.json') -Raw -Encoding UTF8 | ConvertFrom-Json); distribution='median=5.5 nearest-rank-P95=10 for 1..10'; workflow='read-only, no publication path'; installer='STATIC ONLY; stable effective AppId, explicit live shortcuts, no user-data deletion'; scope='Synthetic contracts only, NOT native installer or OS acceptance' } | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $Output 'contracts.json') -Encoding UTF8
 Write-Output "PASS candidate contracts: $($checks.Count) negative cases"

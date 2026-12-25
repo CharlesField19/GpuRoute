@@ -8,6 +8,7 @@ param(
     [switch]$ConfirmDisposableVm
 )
 . "$PSScriptRoot\candidate-common.ps1"
+. "$PSScriptRoot\candidate-identity.ps1"
 # A temp /DIR is NOT isolation: AppId, uninstall keys and shortcuts remain global.
 if (-not $ConfirmDisposableVm) { throw 'Requires explicit disposable-VM acknowledgement; never run on the reference workstation' }
 $machine = Get-CimInstance Win32_ComputerSystem -OperationTimeoutSec 10
@@ -16,7 +17,7 @@ if ($machine.Model -notmatch 'Virtual Machine|VMware|VirtualBox|KVM|QEMU' -or
 Assert-CandidateHash $Installer $ExpectedInstallerHash
 Assert-CandidateHash $OldInstaller $ExpectedOldInstallerHash
 if (Test-Path -LiteralPath $Output) { throw 'VM evidence output already exists' }
-$id = '{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}_is1'
+$id = (Get-LegacyInstallerIdentity '{{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}') + '_is1'
 $uninstallKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$id"
 if (Test-Path -LiteralPath $uninstallKey) { throw 'VM is not fresh; restore snapshot first' }
 New-Item -ItemType Directory -Path $Output | Out-Null
