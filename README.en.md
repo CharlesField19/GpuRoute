@@ -137,7 +137,7 @@ GpuRoute can run on a single-GPU PC, but switching between GPUs will have limite
 - Some apps start their main process through a launcher or child process, so make sure you select the executable that actually runs the app;
 - GpuRoute uses Windows per-user graphics preferences and does not modify app files;
 - Automatic discovery may not find every app. If one is missing, add its folder manually;
-- Keep the automatically generated backup files before changing GPU preferences.
+- To restore GPU settings, manually back up or restore `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` in Registry Editor.
 
 ## License
 

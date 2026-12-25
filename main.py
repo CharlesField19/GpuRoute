@@ -6,7 +6,23 @@ import sys
 import traceback
 from pathlib import Path
 
-LOG_PATH = Path(__file__).resolve().parent / "gpuroute_error.log"
+def _get_log_path() -> Path:
+    """Determine error log path: APPDATA > frozen exe dir > source dir."""
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if appdata:
+            base = Path(appdata) / "GpuRoute"
+            try:
+                base.mkdir(parents=True, exist_ok=True)
+                return base / "gpuroute_error.log"
+            except OSError:
+                pass
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "gpuroute_error.log"
+    return Path(__file__).resolve().parent / "gpuroute_error.log"
+
+
+LOG_PATH = _get_log_path()
 
 
 def _show_fatal_error(exc_text: str) -> None:
