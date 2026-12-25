@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
+import ntpath
 import os
 import re
 import subprocess
+import stat
 import sys
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
@@ -12,6 +15,36 @@ from .gpu_manager import GpuPreferenceManager, parse_pref_string
 from .models import AppEntry, GpuPrefMode
 
 IS_WINDOWS = sys.platform == "win32"
+logger = logging.getLogger(__name__)
+
+
+class ScanCancelled(Exception):
+    """Cooperative cancellation, never a recoverable source error."""
+
+
+def _check_cancel(cancel_cb: Optional[Callable[[], bool]]) -> None:
+    if cancel_cb and cancel_cb():
+        raise ScanCancelled()
+
+
+def _warn(warning_cb: Optional[Callable[[str], None]], message: str) -> None:
+    logger.warning(message)
+    if warning_cb:
+        warning_cb(message)
+
+
+def _preference_source(exe_path: str) -> str:
+    try:
+        info = os.stat(exe_path)
+        return "显卡设置" if stat.S_ISREG(info.st_mode) else "已失效"
+    except FileNotFoundError:
+        # An offline volume/share is not evidence of an uninstalled application.
+        anchor = ntpath.splitdrive(exe_path)[0]
+        if not anchor or not os.path.isdir(anchor + "\\"):
+            return "不可访问"
+        return "已失效"
+    except OSError:
+        return "不可访问"
 
 UNINSTALL_KEYS = [
     ("HKLM", r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
@@ -147,8 +180,10 @@ def _read_start_menu_shortcuts() -> Tuple[Dict[str, str], List[Tuple[str, str]]]
                 if key and key not in by_slug:
                     by_slug[key] = target
                 entries.append((name, target))
-    except Exception:
-        pass
+    except Exception as exc:
+        raise RuntimeError(f"Start Menu: {exc}") from exc
+    if proc.returncode != 0:
+        raise RuntimeError(f"Start Menu PowerShell exited with {proc.returncode}")
     return by_slug, entries
 
 
@@ -191,10 +226,14 @@ def _match_shortcut_target(
         return shortcuts_by_slug[s]
 
     if install_loc:
-        norm_loc = os.path.normpath(os.path.expandvars(install_loc)).lower()
+        norm_loc = ntpath.normcase(ntpath.normpath(os.path.expandvars(install_loc).strip('"')))
         for sc_name, target in shortcut_entries:
-            if target.lower().startswith(norm_loc):
-                return target
+            norm_target = ntpath.normcase(ntpath.normpath(target))
+            try:
+                if ntpath.commonpath([norm_loc, norm_target]) == norm_loc:
+                    return target
+            except ValueError:
+                continue
 
     if s and len(s) >= 4:
         for sc_name, target in shortcut_entries:
@@ -209,6 +248,7 @@ def _scan_registry_apps(
     shortcut_entries: List[Tuple[str, str]],
     app_paths: Dict[str, str],
     progress_cb: Optional[Callable[[str, int], None]] = None,
+    cancel_cb: Optional[Callable[[], bool]] = None,
 ) -> List[AppEntry]:
     if not IS_WINDOWS:
         return []
@@ -227,6 +267,7 @@ def _scan_registry_apps(
         with root:
             count = winreg.QueryInfoKey(root)[0]
             for i in range(count):
+                _check_cancel(cancel_cb)
                 if progress_cb and i % 25 == 0:
                     pct = 25 + int(((idx * count + i) / max(count * len(UNINSTALL_KEYS), 1)) * 45)
                     progress_cb(f"正在读取已安装软件清单 ({hive_name})…", pct)
@@ -311,7 +352,11 @@ def _scan_registry_apps(
     return apps
 
 
-def _scan_steam_games(existing_paths: Set[str]) -> List[AppEntry]:
+def _scan_steam_games(
+    existing_paths: Set[str],
+    cancel_cb: Optional[Callable[[], bool]] = None,
+    warning_cb: Optional[Callable[[str], None]] = None,
+) -> List[AppEntry]:
     if not IS_WINDOWS:
         return []
     import winreg
@@ -331,7 +376,11 @@ def _scan_steam_games(existing_paths: Set[str]) -> List[AppEntry]:
     libraries: List[Path] = [Path(steam_path)]
     vdf = Path(steam_path) / "steamapps" / "libraryfolders.vdf"
     if vdf.is_file():
-        text = vdf.read_text(encoding="utf-8", errors="ignore")
+        try:
+            text = vdf.read_text(encoding="utf-8", errors="ignore")
+        except OSError as exc:
+            text = ""
+            _warn(warning_cb, f"Steam libraries: {exc}")
         for match in re.findall(r'"path"\s+"([^"]+)"', text):
             p = Path(match.replace("\\\\", "\\"))
             if p.is_dir() and p not in libraries:
@@ -339,11 +388,17 @@ def _scan_steam_games(existing_paths: Set[str]) -> List[AppEntry]:
 
     results: List[AppEntry] = []
     for lib in libraries:
+        _check_cancel(cancel_cb)
         steamapps = lib / "steamapps"
         if not steamapps.is_dir():
             continue
         for acf in steamapps.glob("appmanifest_*.acf"):
-            content = acf.read_text(encoding="utf-8", errors="ignore")
+            _check_cancel(cancel_cb)
+            try:
+                content = acf.read_text(encoding="utf-8", errors="ignore")
+            except OSError as exc:
+                _warn(warning_cb, f"Steam manifest {acf.name}: {exc}")
+                continue
             name_m = re.search(r'"name"\s+"([^"]+)"', content)
             dir_m = re.search(r'"installdir"\s+"([^"]+)"', content)
             size_m = re.search(r'"SizeOnDisk"\s+"(\d+)"', content)
@@ -356,7 +411,7 @@ def _scan_steam_games(existing_paths: Set[str]) -> List[AppEntry]:
             if not install_dir.is_dir():
                 continue
             # Pick only top/shipping binary inside the game dir
-            exe_path = _pick_steam_game_exe(install_dir, name)
+            exe_path = _pick_steam_game_exe(install_dir, name, cancel_cb)
             if not exe_path:
                 continue
             norm = os.path.normpath(exe_path).lower()
@@ -378,12 +433,13 @@ def _scan_steam_games(existing_paths: Set[str]) -> List[AppEntry]:
     return results
 
 
-def _pick_steam_game_exe(game_dir: Path, game_name: str) -> str:
+def _pick_steam_game_exe(game_dir: Path, game_name: str, cancel_cb=None) -> str:
     slug = _slug(game_name)
     candidates: List[Tuple[int, str]] = []
     try:
         for depth_glob in ("*.exe", "*/*.exe", "*/*/*.exe", "*/*/*/*.exe"):
             for p in game_dir.glob(depth_glob):
+                _check_cancel(cancel_cb)
                 if not p.is_file() or is_junk_exe(str(p)):
                     continue
                 if any(part.lower() in _SKIP_DIR_NAMES for part in p.relative_to(game_dir).parts[:-1]):
@@ -412,17 +468,22 @@ def _pick_steam_game_exe(game_dir: Path, game_name: str) -> str:
 def _scan_user_folders(
     folders: Iterable[str],
     existing_paths: Set[str],
-    existing_stems: Set[str],
+    existing_stems: Set[str],  # Kept for callers; filenames are not identities.
     max_depth: int = 2,
+    cancel_cb: Optional[Callable[[], bool]] = None,
+    warning_cb: Optional[Callable[[str], None]] = None,
 ) -> List[AppEntry]:
     """Only runs when the user explicitly adds a portable app directory."""
-    best_by_stem: Dict[str, Tuple[int, float, AppEntry]] = {}
+    by_path: Dict[str, AppEntry] = {}
     for folder in folders:
         root = Path(os.path.expandvars(folder))
         if not root.is_dir():
             continue
         root_depth = len(root.parts)
-        for dirpath, dirnames, filenames in os.walk(root):
+        for dirpath, dirnames, filenames in os.walk(
+            root, onerror=lambda exc: _warn(warning_cb, f"Folder scan: {exc}")
+        ):
+            _check_cancel(cancel_cb)
             cur = Path(dirpath)
             depth = len(cur.parts) - root_depth
             if depth >= max_depth:
@@ -432,14 +493,14 @@ def _scan_user_folders(
                 if d.lower() not in _SKIP_DIR_NAMES and not d.lower().startswith("crash")
             ]
             for fn in filenames:
+                _check_cancel(cancel_cb)
                 if not fn.lower().endswith(".exe"):
                     continue
                 p = cur / fn
                 if is_junk_exe(str(p)):
                     continue
                 norm = os.path.normpath(str(p)).lower()
-                stem = _exe_stem(str(p))
-                if norm in existing_paths or stem in existing_stems:
+                if norm in existing_paths:
                     continue
                 try:
                     size_mb = round(p.stat().st_size / (1024 * 1024), 1)
@@ -454,10 +515,8 @@ def _scan_user_folders(
                     size_mb=size_mb,
                     icon_source=str(p),
                 )
-                prev = best_by_stem.get(stem)
-                if prev is None or (depth < prev[0]) or (depth == prev[0] and size_mb > prev[1]):
-                    best_by_stem[stem] = (depth, size_mb, entry)
-    return [item[2] for item in best_by_stem.values()]
+                by_path[entry.normalized_path] = entry
+    return list(by_path.values())
 
 
 def _get_running_exe_paths() -> Set[str]:
@@ -490,19 +549,7 @@ def deduplicate_apps(apps: List[AppEntry]) -> Tuple[List[AppEntry], int]:
         if cur_score > prev_score:
             best_by_path[key] = app
 
-    final_apps: List[AppEntry] = []
-    seen_stems: Set[str] = set()
-    for app in sorted(
-        best_by_path.values(),
-        key=lambda a: (0 if a.is_assigned else 1, -priority.get(a.source, 1), -a.size_mb),
-    ):
-        stem = _exe_stem(app.exe_path)
-        if app.source in ("目录", "快捷方式") and stem in seen_stems:
-            removed += 1
-            continue
-        seen_stems.add(stem)
-        final_apps.append(app)
-
+    final_apps = list(best_by_path.values())
     final_apps.sort(key=lambda a: (0 if a.is_assigned else 1, a.name.lower()))
     return final_apps, removed
 
@@ -532,8 +579,22 @@ def scan_all_apps(
     extra_folders: Optional[List[str]] = None,
     include_deep_folders: bool = False,
     progress_cb: Optional[Callable[[str, int], None]] = None,
+    cancel_cb: Optional[Callable[[], bool]] = None,
+    warning_cb: Optional[Callable[[str], None]] = None,
 ) -> List[AppEntry]:
     """Whitelist scanner: Start Menu .lnk + strict Uninstall Registry + App Paths + Steam + UserGpuPreferences."""
+    _check_cancel(cancel_cb)
+
+    def source(label, read, fallback):
+        _check_cancel(cancel_cb)
+        try:
+            return read()
+        except ScanCancelled:
+            raise
+        except Exception as exc:
+            _warn(warning_cb, f"{label}: {exc}")
+            return fallback
+
     if gpu_mgr.demo_mode:
         if progress_cb:
             progress_cb("演示模式：已加载白名单应用清单", 100)
@@ -545,20 +606,22 @@ def scan_all_apps(
 
     if progress_cb:
         progress_cb("扫描开始菜单", 10)
-    shortcuts_by_slug, shortcut_entries = _read_start_menu_shortcuts()
-    app_paths = _read_app_paths()
+    shortcuts_by_slug, shortcut_entries = source("Start Menu", _read_start_menu_shortcuts, ({}, []))
+    app_paths = source("App Paths", _read_app_paths, {})
 
     if progress_cb:
         progress_cb("扫描注册表", 30)
-    apps = _scan_registry_apps(shortcuts_by_slug, shortcut_entries, app_paths, progress_cb)
+    apps = source("Registry", lambda: _scan_registry_apps(
+        shortcuts_by_slug, shortcut_entries, app_paths, progress_cb, cancel_cb), [])
     seen_paths = {a.normalized_path for a in apps}
     seen_stems = {_exe_stem(a.exe_path) for a in apps}
 
     # Include clean user-facing Start Menu shortcuts not yet represented in Registry
     for sc_name, target in shortcut_entries:
+        _check_cancel(cancel_cb)
         norm = os.path.normpath(target).lower()
         stem = _exe_stem(target)
-        if norm in seen_paths or stem in seen_stems:
+        if norm in seen_paths:
             continue
         if is_runtime_package(sc_name) or is_junk_exe(target):
             continue
@@ -577,7 +640,7 @@ def scan_all_apps(
 
     if progress_cb:
         progress_cb("扫描 Steam", 68)
-    steam_apps = _scan_steam_games(seen_paths)
+    steam_apps = source("Steam", lambda: _scan_steam_games(seen_paths, cancel_cb, warning_cb), [])
     apps.extend(steam_apps)
     seen_stems.update(_exe_stem(a.exe_path) for a in steam_apps)
 
@@ -585,14 +648,19 @@ def scan_all_apps(
     if extra_folders:
         if progress_cb:
             progress_cb("扫描指定目录", 82)
-        apps.extend(_scan_user_folders(extra_folders, seen_paths, seen_stems, max_depth=2))
+        apps.extend(source("Folders", lambda: _scan_user_folders(
+            extra_folders, seen_paths, seen_stems, max_depth=2,
+            cancel_cb=cancel_cb, warning_cb=warning_cb), []))
 
     if progress_cb:
         progress_cb("同步显卡设置", 92)
+    _check_cancel(cancel_cb)
+    # Preferences are authoritative: do not present false unassigned state on read failure.
     prefs = gpu_mgr.read_all_preferences()
     by_norm = {a.normalized_path: a for a in apps}
 
     for exe_path, raw_val in prefs.items():
+        _check_cancel(cancel_cb)
         norm = os.path.normpath(exe_path).lower()
         mode, specific_id, extra = parse_pref_string(raw_val)
         if norm in by_norm:
@@ -610,9 +678,8 @@ def scan_all_apps(
             else:
                 p = Path(exe_path)
                 display_name = p.stem or exe_path
-                exists = p.is_file()
-                src_label = "显卡设置" if exists else "已失效"
-                icon_src = exe_path if exists else ""
+                src_label = _preference_source(exe_path)
+                icon_src = exe_path if src_label == "显卡设置" else ""
             apps.append(
                 AppEntry(
                     name=display_name,
@@ -629,6 +696,7 @@ def scan_all_apps(
             )
 
     apps, _removed = deduplicate_apps(apps)
+    _check_cancel(cancel_cb)
     running = _get_running_exe_paths()
     for a in apps:
         a.is_running = a.normalized_path in running

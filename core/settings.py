@@ -4,6 +4,7 @@ import json
 import locale
 import os
 import sys
+import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict
@@ -15,6 +16,9 @@ DEFAULT_MONO_FONT = "Cascadia Mono"
 
 
 def get_config_path() -> Path:
+    override = os.environ.get("GPUROUTE_CONFIG_DIR")
+    if override:
+        return Path(override) / "settings.json"
     if IS_WINDOWS:
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
         return Path(base) / "GpuRoute" / "settings.json"
@@ -37,8 +41,14 @@ class AppSettings:
     render_gpu: str = "auto"           # "auto" | adapter_id (e.g. "8086&E20B&12008086")
 
     def normalized(self) -> "AppSettings":
-        self.ui_scale = max(80, min(150, int(self.ui_scale)))
-        self.font_size = max(11, min(20, int(self.font_size)))
+        def number(value, default: int, low: int, high: int) -> int:
+            try:
+                return max(low, min(high, int(value))) if not isinstance(value, bool) else default
+            except (ValueError, TypeError, OverflowError):
+                return default
+
+        self.ui_scale = number(self.ui_scale, 100, 80, 150)
+        self.font_size = number(self.font_size, 13, 11, 20)
         if self.language not in ("system", "zh_CN", "en_US"):
             self.language = "system"
         if self.theme not in ("system", "light", "dark"):
@@ -51,11 +61,13 @@ class AppSettings:
             self.ui_animation = "system"
         if self.sparkline_fps not in (0, 15, 30, 60):
             self.sparkline_fps = 0
-        if not self.ui_font:
+        if not isinstance(self.hardware_accel, bool):
+            self.hardware_accel = True
+        if not isinstance(self.ui_font, str) or not self.ui_font.strip():
             self.ui_font = DEFAULT_UI_FONT
-        if not self.mono_font:
+        if not isinstance(self.mono_font, str) or not self.mono_font.strip():
             self.mono_font = DEFAULT_MONO_FONT
-        if not self.render_gpu:
+        if not isinstance(self.render_gpu, str) or not self.render_gpu.strip():
             self.render_gpu = "auto"
         return self
 
@@ -75,11 +87,19 @@ def load_settings() -> AppSettings:
 def save_settings(settings: AppSettings) -> None:
     settings.normalized()
     path = get_config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(settings), ensure_ascii=False, indent=2), encoding="utf-8")
-    except OSError:
-        pass
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         suffix=".tmp", delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(asdict(settings), stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def detect_windows_dark_mode() -> bool:

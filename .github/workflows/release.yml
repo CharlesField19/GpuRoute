@@ -9,7 +9,7 @@ on:
       version:
         description: "Release version tag (e.g. v1.0.0)"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.3"
 
 permissions:
   contents: write
@@ -21,15 +21,24 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.inputs.version || github.ref }}
 
       - name: Resolve version
         id: ver
         shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "${{ github.event.inputs.version }}"
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $tag = $env:INPUT_VERSION
           } else {
-            $tag = "${{ github.ref_name }}"
+            $tag = $env:REF_NAME
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') {
+            throw "Invalid version tag: $tag"
           }
           $num = $tag.TrimStart("v")
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -42,8 +51,20 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          python -m pip install --disable-pip-version-check -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed" }
+
+      - name: Test source and release notes
+        env:
+          QT_QPA_PLATFORM: offscreen
+          RELEASE_TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw "Regression tests failed" }
+          python scripts/smoke_test.py
+          if ($LASTEXITCODE -ne 0) { throw "Source smoke test failed" }
+          python scripts/verify_release_notes.py "release-notes/$env:RELEASE_TAG.md"
+          if ($LASTEXITCODE -ne 0) { throw "Release notes validation failed" }
 
       - name: Build single-file EXE
         run: |
@@ -53,6 +74,7 @@ jobs:
             --add-data "assets;assets" `
             --hidden-import=PySide6.QtSvg `
             main.py
+          if ($LASTEXITCODE -ne 0) { throw "Single-file build failed" }
         shell: pwsh
 
       - name: Build portable folder ZIP
@@ -64,7 +86,15 @@ jobs:
             --add-data "assets;assets" `
             --hidden-import=PySide6.QtSvg `
             main.py
+          if ($LASTEXITCODE -ne 0) { throw "Portable build failed" }
           Compress-Archive -Path "dist\GpuRoute" -DestinationPath "dist\GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip" -Force
+
+      - name: Smoke test packaged applications
+        run: |
+          python scripts/smoke_test.py "dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Single-file smoke test failed" }
+          python scripts/smoke_test.py "dist/GpuRoute/GpuRoute.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Portable smoke test failed" }
 
       - name: Install Inno Setup
         shell: pwsh
@@ -148,20 +178,8 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: "GpuRoute ${{ steps.ver.outputs.tag }}"
-          body: |
-            ## 下载 / Downloads
-
-            - `GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe` — 单文件便携版 / Portable single-file build
-            - `GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip` — 便携目录版 / Portable folder build
-            - `GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe` — Windows 安装程序 / Windows installer
-
-            ## 使用 / Usage
-
-            中文：下载并运行你选择的版本。安装程序支持创建桌面快捷方式。
-
-            English: Download and run the build of your choice. The installer can create a desktop shortcut.
-
-            更多信息 / More information: [README](https://github.com/${{ github.repository }}/blob/main/README.md)
+          body_path: release-notes/${{ steps.ver.outputs.tag }}.md
+          fail_on_unmatched_files: true
           files: |
             dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe
             dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip

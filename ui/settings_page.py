@@ -247,16 +247,6 @@ class SettingsPage(QScrollArea):
         s2.setContentsMargins(0, 0, 0, 0)
         s2.setSpacing(0)
 
-        cb_win_anim = QComboBox()
-        cb_win_anim.setObjectName("SettingCombo")
-        cb_win_anim.setMinimumWidth(180)
-        for code, lbl in (("system", t("opt_system")), ("on", t("opt_on")), ("off", t("opt_off"))):
-            cb_win_anim.addItem(lbl, code)
-        cb_win_anim.setCurrentIndex(max(0, cb_win_anim.findData(self.settings.window_animation)))
-        cb_win_anim.currentIndexChanged.connect(lambda: self._update("window_animation", cb_win_anim.currentData()))
-        s2.addWidget(_setting_row(t("set_win_anim"), t("set_win_anim_desc"), cb_win_anim))
-        s2.addWidget(_divider())
-
         cb_ui_anim = QComboBox()
         cb_ui_anim.setObjectName("SettingCombo")
         cb_ui_anim.setMinimumWidth(180)

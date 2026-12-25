@@ -5,9 +5,18 @@ import os
 import sys
 import traceback
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 def _get_log_path() -> Path:
     """Determine error log path: APPDATA > frozen exe dir > source dir."""
+    override = os.environ.get("GPUROUTE_CONFIG_DIR")
+    if override:
+        base = Path(override)
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+            return base / "gpuroute_error.log"
+        except OSError:
+            pass
     if sys.platform == "win32":
         appdata = os.environ.get("APPDATA")
         if appdata:
@@ -31,7 +40,7 @@ def _show_fatal_error(exc_text: str) -> None:
     except OSError:
         pass
     print(exc_text, file=sys.stderr)
-    if sys.platform == "win32":
+    if sys.platform == "win32" and "--smoke-test" not in sys.argv:
         try:
             import ctypes
 
@@ -46,6 +55,17 @@ def _show_fatal_error(exc_text: str) -> None:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="GpuRoute — Windows EXE Scanner & GPU Preference Manager")
+    parser.add_argument("--demo", action="store_true", help="Run with demo dual-GPU dataset without touching registry")
+    parser.add_argument("--smoke-test", action="store_true", help="Test demo startup and safe exit with isolated settings")
+    args = parser.parse_args()
+    # Retain the directory object until QApplication exits; never touch user config during a smoke test.
+    smoke_config = TemporaryDirectory(prefix="gpuroute-smoke-") if args.smoke_test else None
+    if smoke_config:
+        os.environ["GPUROUTE_CONFIG_DIR"] = smoke_config.name
+        args.demo = True
+        global LOG_PATH
+        LOG_PATH = _get_log_path()
     try:
         from core.settings import load_settings, resolve_animation
 
@@ -56,7 +76,7 @@ def main() -> int:
             os.environ["QT_OPENGL"] = "software"
             os.environ["QT_QUICK_BACKEND"] = "software"
 
-        from PySide6.QtCore import Qt
+        from PySide6.QtCore import Qt, QTimer
         from PySide6.QtGui import QIcon
         from PySide6.QtWidgets import QApplication
 
@@ -71,10 +91,6 @@ def main() -> int:
 
     sys.excepthook = _excepthook
 
-    parser = argparse.ArgumentParser(description="GpuRoute — Windows EXE Scanner & GPU Preference Manager")
-    parser.add_argument("--demo", action="store_true", help="Run with demo dual-GPU dataset without touching registry")
-    args = parser.parse_args()
-
     try:
         app = QApplication(sys.argv)
         app.setApplicationName("GpuRoute")
@@ -87,12 +103,23 @@ def main() -> int:
             app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
             app.setEffectEnabled(Qt.UIEffect.UI_AnimateTooltip, False)
 
-        if not args.demo:
-            from core.gpu_manager import GpuPreferenceManager
-            GpuPreferenceManager(demo_mode=False).apply_self_render_gpu(settings.render_gpu)
         win = MainWindow(demo_mode=args.demo, settings=settings)
         win.show()
-        return app.exec()
+        smoke_success = False
+        if args.smoke_test:
+            timer = QTimer(win)
+
+            def finish_smoke() -> None:
+                nonlocal smoke_success
+                if win._worker is None:
+                    timer.stop()
+                    smoke_success = bool(win.all_apps) and win.table.rowCount() == len(win.all_apps)
+                    win.close()
+
+            timer.timeout.connect(finish_smoke)
+            timer.start(25)
+        result = app.exec()
+        return (0 if smoke_success else 1) if args.smoke_test else result
     except Exception:
         _show_fatal_error(traceback.format_exc())
         return 1

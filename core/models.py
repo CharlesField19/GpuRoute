@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import ntpath
 from typing import Dict, List
 
 
@@ -43,7 +44,7 @@ class AppEntry:
 
     @property
     def normalized_path(self) -> str:
-        return self.exe_path.strip().lower().replace("/", "\\")
+        return ntpath.normcase(ntpath.normpath(self.exe_path.strip()))
 
     @property
     def is_assigned(self) -> bool:

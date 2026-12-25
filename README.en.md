@@ -86,7 +86,7 @@ GpuRoute includes these interface options:
 - Light, dark, or system theme;
 - Interface scaling;
 - Font size and font selection;
-- Window animations;
+- Menu, combo box, and tooltip animations (applied immediately);
 - Hardware acceleration;
 - GPU used for rendering the interface.
 
@@ -109,11 +109,19 @@ Download a Windows build from GitHub **Releases**:
 
 | File | Description |
 | :--- | :--- |
-| `GpuRoute-v1.0.0-win64.exe` | Portable single-file build; download and run |
-| `GpuRoute-v1.0.0-win64-portable.zip` | Portable folder build; extract and run |
-| `GpuRoute-v1.0.0-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
+| `GpuRoute-v1.0.3-win64.exe` | Portable single-file build; download and run |
+| `GpuRoute-v1.0.3-win64-portable.zip` | Portable folder build; extract and run |
+| `GpuRoute-v1.0.3-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
 
-[Download GpuRoute v1.0.0](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.0)
+[Download GpuRoute v1.0.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.3)
+
+Scan errors are reported as warnings. Inaccessible files and offline volumes are not treated as invalid cleanup candidates. Closing waits for cooperative scan cancellation; an active system query may take a few seconds to finish.
+
+## Development and validation
+
+Windows x64 / Python 3.12 is recommended. Install `requirements-build.txt` in a virtual environment, then run `python -m unittest discover -s tests -v` and `python scripts/smoke_test.py`. The local build script tests before packaging and verifies packaged startup afterward.
+
+Dependencies are constrained by `constraints.txt`. Smoke checks use demo data and isolated temporary settings, with no real GPU preference writes. `GPUROUTE_CONFIG_DIR` can also select a separate settings directory.
 
 ## Requirements
 

@@ -86,7 +86,7 @@ GpuRoute 提供以下界面设置：
 - 浅色、深色或跟随系统主题；
 - 界面缩放；
 - 字体大小和字体；
-- 窗口动画；
+- 菜单、下拉框与提示动画（即时生效）；
 - 硬件加速；
 - 渲染使用的显卡。
 
@@ -109,11 +109,19 @@ GpuRoute 提供以下界面设置：
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `GpuRoute-v1.0.0-win64.exe` | 单文件便携版，下载后可以直接运行 |
-| `GpuRoute-v1.0.0-win64-portable.zip` | 便携目录版，解压后运行 |
-| `GpuRoute-v1.0.0-Setup.exe` | Windows 安装版，支持开始菜单和桌面快捷方式 |
+| `GpuRoute-v1.0.3-win64.exe` | 单文件便携版，下载后可以直接运行 |
+| `GpuRoute-v1.0.3-win64-portable.zip` | 便携目录版，解压后运行 |
+| `GpuRoute-v1.0.3-Setup.exe` | Windows 安装版，支持开始菜单和桌面快捷方式 |
 
-[下载 GpuRoute v1.0.0](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.0)
+[下载 GpuRoute v1.0.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.3)
+
+扫描错误会显示警告；无法访问或位于离线磁盘的记录不会当作失效项清理。关闭窗口时会等待扫描安全结束，正在执行的系统查询可能需要数秒完成。
+
+## 开发与验证
+
+推荐 Windows x64 / Python 3.12。在虚拟环境中安装 `requirements-build.txt`，运行 `python -m unittest discover -s tests -v` 与 `python scripts/smoke_test.py`。`build_exe.bat` 会在打包前运行测试，并在打包后验证程序启动。
+
+依赖通过 `constraints.txt` 固定。冒烟检查使用演示数据和临时设置目录，不写入真实显卡偏好。也可通过 `GPUROUTE_CONFIG_DIR` 指定独立设置目录。
 
 ## 适用环境
 

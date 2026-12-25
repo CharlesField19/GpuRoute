@@ -1,0 +1,13 @@
+# Validated on Windows x64 / Python 3.12. Used by runtime and build requirements.
+altgraph==0.17.5
+packaging==26.4
+pefile==2024.8.26
+psutil==7.2.2
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+PySide6==6.10.2
+PySide6_Addons==6.10.2
+PySide6_Essentials==6.10.2
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
+shiboken6==6.10.2

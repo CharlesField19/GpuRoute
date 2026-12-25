@@ -347,15 +347,18 @@ def get_demo_adapters() -> List[GpuAdapter]:
 
 
 class GpuPreferenceManager:
-    def __init__(self, demo_mode: bool = False) -> None:
+    def __init__(self, demo_mode: bool = False, defer_adapters: bool = False) -> None:
         self.demo_mode = demo_mode or (not IS_WINDOWS)
         self.adapters: List[GpuAdapter] = []
         self._demo_store: Dict[str, str] = {}
-        self.refresh_adapters()
+        self.adapters_loaded = False
+        if not defer_adapters:
+            self.refresh_adapters()
 
     def refresh_adapters(self) -> List[GpuAdapter]:
         if self.demo_mode:
             self.adapters = get_demo_adapters()
+            self.adapters_loaded = True
             return self.adapters
 
         adapters: List[GpuAdapter] = []
@@ -370,6 +373,7 @@ class GpuPreferenceManager:
 
         adapters.sort(key=lambda g: (0 if g.role == "discrete" else 1, -g.vram_mb, g.name))
         self.adapters = adapters
+        self.adapters_loaded = True
         return self.adapters
 
     def read_all_preferences(self) -> Dict[str, str]:
@@ -419,15 +423,18 @@ class GpuPreferenceManager:
         specific_adapter_id: str = "",
     ) -> str:
 
-        entry.gpu_mode = mode
-        entry.specific_adapter_id = specific_adapter_id if mode == GpuPrefMode.SPECIFIC else ""
+        adapter_id = specific_adapter_id if mode == GpuPrefMode.SPECIFIC else ""
+        if mode == GpuPrefMode.SPECIFIC and not is_full_adapter_id(adapter_id):
+            raise ValueError("Invalid specific adapter ID")
 
         if mode == GpuPrefMode.DEFAULT and not entry.extra_flags:
             self.delete_preference(entry.exe_path)
+            entry.gpu_mode = mode
+            entry.specific_adapter_id = ""
             entry.raw_pref_string = ""
             return ""
 
-        new_val = build_pref_string(mode, entry.specific_adapter_id, entry.extra_flags)
+        new_val = build_pref_string(mode, adapter_id, entry.extra_flags)
         if self.demo_mode:
             self._demo_store[entry.exe_path] = new_val
         else:
@@ -441,8 +448,18 @@ class GpuPreferenceManager:
             except OSError as exc:
                 raise RuntimeError(f"无法写入注册表：{exc}") from exc
 
+        entry.gpu_mode = mode
+        entry.specific_adapter_id = adapter_id
         entry.raw_pref_string = new_val
         return new_val
+
+    def delete_entry(self, entry: AppEntry) -> None:
+        """Delete the entire preference record, not just its GPU selection."""
+        self.delete_preference(entry.exe_path)
+        entry.gpu_mode = GpuPrefMode.DEFAULT
+        entry.specific_adapter_id = ""
+        entry.raw_pref_string = ""
+        entry.extra_flags = {}
 
 
     def apply_self_render_gpu(self, target_adapter_id: str) -> None:
