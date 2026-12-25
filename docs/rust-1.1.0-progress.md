@@ -56,3 +56,11 @@ The user selected **<150MiB private commit and continue egui migration**, after 
 - Preview-isolated field-normalized settings retain unknown JSON fields, precise numbers and literal private-marker objects. Versioned original-byte backup, synced atomic replacement, stale snapshot detection and native Unicode/long destination support implemented. Configuration byte parsing uses `settings::parse_json_preserving_objects`.
 - 28 library tests, formatting and strict library Clippy pass. Native atomic success/sharing-denial tests use isolated temp directories; no production preferences/config paths touched. Independent review passed after two confirmed preservation issues were repaired and regression tested.
 - Implementation commits8453163,99ed9c4,f566841. Binary remains the renderer probe until UI integration; no full product/function/platform acceptance claimed. Added parser dependency footprint must be measured in the integrated final binary.
+
+## Task2 native adapters and scanner complete
+
+- Windows registry capability boundaries, DXGI/direct-registry GPU discovery, ToolHelp process lookup, COM shortcut reading, native icons and explicit user-action wrappers implemented. Automated tests never invoke real application actions or write production preferences/configuration.
+- Tagged cancellable scanner preserves all baseline sources, authoritative preference failures, original registry target spelling, partial-source warnings and conservative missing/offline/access-denied handling. Steam depth-layer cutoff and ties-to-even size reporting corrected after independent review.
+- 58 library tests, formatting, strict library Clippy and release-probe compilation pass. Registry tests use exact nonce-owned sandbox leaves with no residual leaf keys.
+- Actual read-only Python/native comparison: 79/79 final application identities, no discovery gaps; one deterministic shortcut-label tie and one process-observation timing difference explained per target. One physical GPU and no live Steam games on this host: fixtures do not substitute for external acceptance.
+- Commits1b81d33,d03eb07; independent review clean after fixes. UI integration, asynchronous icon scheduling, integrated performance/size/memory and platform/installer acceptance remain subsequent work.
