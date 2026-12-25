@@ -49,3 +49,10 @@ Corrected ruling (Task 0 review, 2026-12-25): local size, Chinese and true CPU-r
 ## Explicit user decision (supersedes expansion hold)
 
 The user selected **<150MiB private commit and continue egui migration**, after being shown the unresolved100MiB gate. See `rust-1.1.0-memory-amendment.md`. Only this target changes; every other requirement remains. The local technical gate is now sufficient to continue implementation, NOT to merge/release or declare full product acceptance. Independent code/script review is clean after fix1; full-application memory and unavailable-platform checks stay on the final acceptance checklist.
+
+## Task1 core and persistence complete
+
+- Typed application/path identities, GPU preference parser/build/service and mock storage implemented. Latest unknown flags are reread before assignment; model commits follow successful persistence; reset/full-delete and partial cleanup remain distinct.
+- Preview-isolated field-normalized settings retain unknown JSON fields, precise numbers and literal private-marker objects. Versioned original-byte backup, synced atomic replacement, stale snapshot detection and native Unicode/long destination support implemented. Configuration byte parsing uses `settings::parse_json_preserving_objects`.
+- 28 library tests, formatting and strict library Clippy pass. Native atomic success/sharing-denial tests use isolated temp directories; no production preferences/config paths touched. Independent review passed after two confirmed preservation issues were repaired and regression tested.
+- Implementation commits8453163,99ed9c4,f566841. Binary remains the renderer probe until UI integration; no full product/function/platform acceptance claimed. Added parser dependency footprint must be measured in the integrated final binary.
