@@ -45,3 +45,7 @@ Corrected ruling (Task 0 review, 2026-12-25): local size, Chinese and true CPU-r
 - These are probe results, not final product memory guarantees. GPU memory and broader platform acceptance are still unverified.
 - Failed experimental code/vendor/Cargo changes were removed by their owner; baseline source is restored. Complete candidate source, staged binaries, hashes, screenshots and measurements remain under `artifacts/memory-adapter-retention-20261225/` and `artifacts/memory-poll-20261225/`. No global Cargo cache source or stable checkout was modified.
 - **Expansion remains blocked.** A user decision is required before changing the approved memory target or switching to the proposal's alternative UI path. Full Rust product migration has not started; v1.0.3 remains unchanged and usable.
+
+## Explicit user decision (supersedes expansion hold)
+
+The user selected **<150MiB private commit and continue egui migration**, after being shown the unresolved100MiB gate. See `rust-1.1.0-memory-amendment.md`. Only this target changes; every other requirement remains. The local technical gate is now sufficient to continue implementation, NOT to merge/release or declare full product acceptance. Independent code/script review is clean after fix1; full-application memory and unavailable-platform checks stay on the final acceptance checklist.
