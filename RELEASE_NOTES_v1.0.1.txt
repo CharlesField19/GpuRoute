@@ -1,0 +1,33 @@
+﻿## ✨ 什么是新的 / What's New
+
+### 核心改进 / Core Improvements
+
+- **移除自动备份功能** — 简化代码流，显卡设置现在直接写入 Windows 注册表，无需自动备份机制
+- **增强错误日志路径** — 日志首先尝试写入 %APPDATA%\GpuRoute\，失败时回退到应用同级目录
+- **代码清理优化** — 删除 datetime 导入、_backed_up_once 状态、冗余异常处理
+- **文档更新** — 中英文 README 同步更新，明确说明手动备份注册表
+
+### 工程改进 / Engineering Improvements
+
+- GitHub Actions 更新到最新稳定版本（v6）
+- 完整的 .gitignore — 新增 IDE、OS 和编译产物的忽略规则
+- 双语 README 完善 — 新增英文 README.en.md
+
+## 📥 下载 / Downloads
+
+| 文件 | 说明 |
+| :--- | :--- |
+| GpuRoute-v1.0.1-win64.exe | 单文件便携版 |
+| GpuRoute-v1.0.1-win64-portable.zip | 便携目录版 |
+| GpuRoute-v1.0.1-Setup.exe | Windows 安装程序 |
+
+## 📝 重大变更 / Breaking Changes
+
+- **自动备份功能已移除**。如需备份，请手动导出：HKCU\Software\Microsoft\DirectX\UserGpuPreferences
+- 升级时不需要卸载 v1.0.0，直接安装 v1.0.1 即可覆盖
+
+## 🔗 相关资源 / Resources
+
+- [README 中文](https://github.com/CharlesField19/GpuRoute/blob/main/README.md)
+- [README English](https://github.com/CharlesField19/GpuRoute/blob/main/README.en.md)
+- [v1.0.0 发布](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.0)

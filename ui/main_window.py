@@ -93,7 +93,6 @@ class MainWindow(QMainWindow):
         self._sidebar_expanded = False
         self._worker: Optional[ScanWorker] = None
         self._icon_provider = QFileIconProvider()
-        self._backed_up_once = False
 
         self.setWindowTitle("GpuRoute")
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
@@ -499,10 +498,7 @@ class MainWindow(QMainWindow):
             return
         mode, adapter_id = data
         try:
-            should_backup = not self._backed_up_once
-            val = self.gpu_mgr.set_preference(app, mode, adapter_id, create_backup=should_backup)
-            if should_backup:
-                self._backed_up_once = True
+            val = self.gpu_mgr.set_preference(app, mode, adapter_id)
             self._style_combo_for_mode(combo, mode)
             self._update_kpis()
             self.status_lbl.setText(f"{app.name} → {val or self._t('pref_default')}")
@@ -575,8 +571,7 @@ class MainWindow(QMainWindow):
 
     def _apply_quick_mode(self, app: AppEntry, mode: GpuPrefMode) -> None:
         try:
-            self.gpu_mgr.set_preference(app, mode, create_backup=not self._backed_up_once)
-            self._backed_up_once = True
+            self.gpu_mgr.set_preference(app, mode)
             self._update_kpis()
             self._populate_table()
         except Exception as exc:
@@ -585,8 +580,7 @@ class MainWindow(QMainWindow):
 
     def _delete_entry(self, app: AppEntry) -> None:
         try:
-            self.gpu_mgr.delete_preference(app.exe_path, create_backup=not self._backed_up_once)
-            self._backed_up_once = True
+            self.gpu_mgr.delete_preference(app.exe_path)
             if app.source in ("已失效", "商店应用", "显卡设置"):
                 self.all_apps = [a for a in self.all_apps if a.normalized_path != app.normalized_path]
             else:
@@ -606,8 +600,7 @@ class MainWindow(QMainWindow):
         removed = 0
         for a in invalids:
             try:
-                self.gpu_mgr.delete_preference(a.exe_path, create_backup=not self._backed_up_once)
-                self._backed_up_once = True
+                self.gpu_mgr.delete_preference(a.exe_path)
                 removed += 1
             except Exception:
                 pass

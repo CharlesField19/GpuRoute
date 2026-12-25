@@ -5,7 +5,6 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -13,8 +12,6 @@ from .models import AppEntry, GpuAdapter, GpuPrefMode
 
 IS_WINDOWS = sys.platform == "win32"
 USER_GPU_PREFS_KEY = r"Software\Microsoft\DirectX\UserGpuPreferences"
-BACKUP_DIR = Path(__file__).resolve().parent.parent / "backups"
-
 _PNP_ID_RE = re.compile(
     r"VEN_([0-9A-Fa-f]{4})&DEV_([0-9A-Fa-f]{4})(?:&SUBSYS_([0-9A-Fa-f]{8}))?",
     re.IGNORECASE,
@@ -373,13 +370,6 @@ class GpuPreferenceManager:
 
         adapters.sort(key=lambda g: (0 if g.role == "discrete" else 1, -g.vram_mb, g.name))
         self.adapters = adapters
-        if IS_WINDOWS and adapters:
-            try:
-                BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-                lines = [f"{a.name} | id={a.adapter_id} | full={is_full_adapter_id(a.adapter_id)} | role={a.role}" for a in adapters]
-                (BACKUP_DIR / "adapters_debug.txt").write_text("\n".join(lines), encoding="utf-8")
-            except OSError:
-                pass
         return self.adapters
 
     def read_all_preferences(self) -> Dict[str, str]:
@@ -404,32 +394,8 @@ class GpuPreferenceManager:
             pass
         return prefs
 
-    def backup_registry(self) -> Optional[Path]:
-        if self.demo_mode:
-            return None
-        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = BACKUP_DIR / f"UserGpuPreferences_{ts}.reg"
-        try:
-            creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            subprocess.run(
-                ["reg", "export", rf"HKCU\{USER_GPU_PREFS_KEY}", str(out_path), "/y"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="ignore",
-                timeout=8,
-                creationflags=creation_flags,
-            )
-            if out_path.exists() and out_path.stat().st_size > 0:
-                return out_path
-        except Exception:
-            pass
-        return None
 
-    def delete_preference(self, exe_path: str, create_backup: bool = False) -> None:
-        if create_backup:
-            self.backup_registry()
+    def delete_preference(self, exe_path: str) -> None:
         if self.demo_mode:
             self._demo_store.pop(exe_path, None)
             return
@@ -451,16 +417,13 @@ class GpuPreferenceManager:
         entry: AppEntry,
         mode: GpuPrefMode,
         specific_adapter_id: str = "",
-        create_backup: bool = False,
     ) -> str:
-        if create_backup:
-            self.backup_registry()
 
         entry.gpu_mode = mode
         entry.specific_adapter_id = specific_adapter_id if mode == GpuPrefMode.SPECIFIC else ""
 
         if mode == GpuPrefMode.DEFAULT and not entry.extra_flags:
-            self.delete_preference(entry.exe_path, create_backup=False)
+            self.delete_preference(entry.exe_path)
             entry.raw_pref_string = ""
             return ""
 
@@ -483,21 +446,21 @@ class GpuPreferenceManager:
 
 
     def apply_self_render_gpu(self, target_adapter_id: str) -> None:
-        if self.demo_mode or not IS_WINDOWS:
+        if self.demo_mode or not IS_WINDOWS or not getattr(sys, "frozen", False):
             return
         exe = sys.executable
         if not exe:
             return
         tid = (target_adapter_id or "auto").strip().upper()
         if tid == "AUTO" or not is_full_adapter_id(tid):
-            self.delete_preference(exe, create_backup=False)
+            self.delete_preference(exe)
             return
         available = {a.adapter_id.upper() for a in self.adapters if is_full_adapter_id(a.adapter_id)}
         if tid not in available:
-            self.delete_preference(exe, create_backup=False)
+            self.delete_preference(exe)
             return
         dummy = AppEntry(name="GpuRoute", exe_path=exe)
-        self.set_preference(dummy, GpuPrefMode.SPECIFIC, tid, create_backup=False)
+        self.set_preference(dummy, GpuPrefMode.SPECIFIC, tid)
 
     @staticmethod
     def open_windows_graphics_settings() -> None:
