@@ -6,7 +6,7 @@
 #endif
 
 [Setup]
-AppId={{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}
+AppId={{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}
 AppName=GpuRoute
 AppVersion={#AppVersion}
 AppPublisher=GpuRoute
