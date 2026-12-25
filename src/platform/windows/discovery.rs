@@ -264,10 +264,7 @@ impl NativeSources {
                         app.publisher = get("Publisher").into();
                         app.version = get("DisplayVersion").into();
                         app.source = AppSource::Registry;
-                        app.size_mb = get("EstimatedSize")
-                            .parse::<u64>()
-                            .map(|n| ((n as f64 / 1024.0) * 10.0).round() / 10.0)
-                            .unwrap_or(0.0);
+                        app.size_mb = registry_size_mb(get("EstimatedSize"));
                         apps.push(app);
                     }
                 })?;

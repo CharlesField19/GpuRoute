@@ -551,3 +551,163 @@ fn cancellation_during_walk_is_fatal_and_not_a_warning() {
     ));
     assert!(ctx.warnings().is_empty());
 }
+
+fn steam_fixture(dir: &Temp, size: u64) -> PathBuf {
+    let root = dir.0.join("steamapps/common/Game");
+    fs::create_dir_all(&root).unwrap();
+    let manifest = dir.file("steamapps/appmanifest_1.acf");
+    fs::write(
+        manifest,
+        format!(r#""AppState" {{ "name" "Game" "installdir" "Game" "SizeOnDisk" "{size}" }}"#),
+    )
+    .unwrap();
+    root
+}
+
+#[test]
+fn steam_eight_root_candidates_never_visit_deeper_directories() {
+    let dir = Temp::new();
+    let root = steam_fixture(&dir, 0);
+    for i in 0..7 {
+        dir.file(&format!("steamapps/common/Game/root{i}.exe"));
+    }
+    // Must inspect the entire current layer, including the eighth entry:
+    // this alphabetically last root binary has the highest score.
+    let winner = dir.file("steamapps/common/Game/z-Game-Win64-Shipping.exe");
+    dir.file("steamapps/common/Game/deeper/Game-Win64-Shipping.exe");
+    dir.file("steamapps/common/Game/deeper/deepest/ignored.exe");
+    let mut ctx = ScanContext::new(CancelToken::default());
+    let apps = scan_steam(std::slice::from_ref(&dir.0), &mut ctx).unwrap();
+    assert_eq!(apps.len(), 1);
+    assert_eq!(
+        apps[0].target.identity(),
+        AppTarget::FilePath(winner.to_string_lossy().into_owned()).identity()
+    );
+    // Instrumentation records actual directory-open attempts, not just selected
+    // files. The old eager walk would record both deeper directories here.
+    assert_eq!(ctx.visited_directories, vec![root]);
+    assert!(ctx.warnings().is_empty());
+}
+
+#[test]
+fn steam_cutoff_counts_valid_exes_and_finishes_each_layer() {
+    let dir = Temp::new();
+    let root = steam_fixture(&dir, 0);
+    for i in 0..7 {
+        dir.file(&format!("steamapps/common/Game/root{i}.exe"));
+    }
+    dir.file("steamapps/common/Game/setup.exe");
+    dir.file("steamapps/common/Game/notes.txt");
+    dir.file("steamapps/common/Game/a/a.exe");
+    let winner = dir.file("steamapps/common/Game/b/Game-Win64-Shipping.exe");
+    dir.file("steamapps/common/Game/b/deep/unvisited.exe");
+    dir.file("steamapps/common/Game/redist/filtered.exe");
+    let mut ctx = ScanContext::new(CancelToken::default());
+    let apps = scan_steam(std::slice::from_ref(&dir.0), &mut ctx).unwrap();
+    assert_eq!(
+        apps[0].target.identity(),
+        AppTarget::FilePath(winner.to_string_lossy().into_owned()).identity()
+    );
+    assert_eq!(
+        ctx.visited_directories,
+        vec![root.clone(), root.join("a"), root.join("b")]
+    );
+}
+
+#[test]
+fn steam_layer_walk_keeps_cancellation_and_sibling_warnings() {
+    let dir = Temp::new();
+    let root = steam_fixture(&dir, 0);
+    dir.file("steamapps/common/Game/bin/Game.exe");
+    let mut ctx = ScanContext::new(CancelToken::default());
+    ctx.cancel_after.set(5);
+    assert!(matches!(
+        scan_steam(std::slice::from_ref(&dir.0), &mut ctx),
+        Err(ScanError::Cancelled)
+    ));
+    // Remove a queued, empty sibling after layer zero; its subsequent metadata
+    // failure must warn without hiding the other sibling's valid executable.
+    let removed = root.join("a-removed");
+    fs::create_dir(&removed).unwrap();
+    let mut ctx = ScanContext::new(CancelToken::default());
+    let mut files = Vec::new();
+    walk_file_layers(&root, 3, &mut ctx, "Steam", |depth, layer, _| {
+        if depth == 0 {
+            fs::remove_dir(&removed).unwrap();
+        }
+        files.extend(layer);
+        Ok(true)
+    })
+    .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(ctx.warnings().len(), 1);
+    assert!(ctx.warnings()[0].message.contains("a-removed"));
+
+    let mut ctx = ScanContext::new(CancelToken::default());
+    assert!(matches!(
+        walk_file_layers(&root, 3, &mut ctx, "Steam", |_, _, ctx| {
+            ctx.cancel.cancel();
+            Ok(true)
+        }),
+        Err(ScanError::Cancelled)
+    ));
+    assert_eq!(ctx.visited_directories, vec![root]);
+}
+
+#[test]
+fn steam_equal_scores_keep_existing_lexical_path_tie_break() {
+    let dir = Temp::new();
+    steam_fixture(&dir, 0);
+    dir.file("steamapps/common/Game/zxx.exe");
+    let winner = dir.file("steamapps/common/Game/a/qxx.exe");
+    assert_eq!(
+        steam_exe_score("zxx.exe", "Game", 0),
+        steam_exe_score("qxx.exe", "Game", 0)
+    );
+    let mut ctx = ScanContext::new(CancelToken::default());
+    let apps = scan_steam(std::slice::from_ref(&dir.0), &mut ctx).unwrap();
+    assert_eq!(
+        apps[0].target.identity(),
+        AppTarget::FilePath(winner.to_string_lossy().into_owned()).identity()
+    );
+}
+
+#[test]
+fn size_rounding_matches_python_halfway_portable_steam_and_registry() {
+    // Both even-down and odd-up, plus neighboring binary fractions. These
+    // direct fixtures also guard against double-rounding through value * 10.
+    for (bytes, kib, expected) in [
+        (1_310_720, 1280, 1.2),
+        (1_835_008, 1792, 1.8),
+        (2_359_296, 2304, 2.2),
+        (2_883_584, 2816, 2.8),
+    ] {
+        assert_eq!(round_mb(bytes), expected);
+        assert_eq!(registry_size_mb(&kib.to_string()), expected);
+        let dir = Temp::new();
+        let exe = dir.file("portable/app.exe");
+        fs::OpenOptions::new()
+            .write(true)
+            .open(exe)
+            .unwrap()
+            .set_len(bytes)
+            .unwrap();
+        let mut ctx = ScanContext::new(CancelToken::default());
+        let portable = scan_folders(&[dir.0.join("portable")], &mut ctx).unwrap();
+        assert_eq!(portable[0].size_mb, expected);
+        steam_fixture(&dir, bytes);
+        dir.file("steamapps/common/Game/Game.exe");
+        let steam = scan_steam(std::slice::from_ref(&dir.0), &mut ctx).unwrap();
+        assert_eq!(steam[0].size_mb, expected);
+    }
+    assert_eq!(round_mb(1_310_719), 1.2);
+    assert_eq!(round_mb(1_310_721), 1.3);
+    for bad in ["", "not a number", "-1", "NaN", "18446744073709551616"] {
+        assert_eq!(registry_size_mb(bad), 0.0);
+    }
+    for size in [0, 1, u64::MAX, (1 << 53) + 1] {
+        assert!(round_mb(size).is_finite());
+        let registry = registry_size_mb(&size.to_string());
+        assert!(registry.is_finite() && registry >= 0.0);
+    }
+}

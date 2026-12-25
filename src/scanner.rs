@@ -78,6 +78,8 @@ impl<T> Tagged<T> {
 pub struct ScanContext {
     #[cfg(test)]
     cancel_after: std::cell::Cell<usize>,
+    #[cfg(test)]
+    visited_directories: Vec<PathBuf>,
     pub cancel: CancelToken,
     warnings: Vec<ScanWarning>,
     omitted: usize,
@@ -88,6 +90,8 @@ impl ScanContext {
         Self {
             #[cfg(test)]
             cancel_after: std::cell::Cell::new(usize::MAX),
+            #[cfg(test)]
+            visited_directories: Vec::new(),
             cancel,
             warnings: Vec::new(),
             omitted: 0,
@@ -388,66 +392,97 @@ pub fn walk_files(
     source: &str,
 ) -> Result<Vec<(usize, PathBuf)>, ScanError> {
     let mut result = Vec::new();
-    let mut pending = vec![(0, root.to_path_buf())];
-    while let Some((depth, path)) = pending.pop() {
-        ctx.check()?;
-        let metadata = match fs::symlink_metadata(&path) {
-            Ok(m) => m,
-            Err(e) => {
-                ctx.warn(source, format!("{}: {e}", path.display()));
-                continue;
-            }
-        };
-        if reparse(&metadata) {
-            ctx.warn(source, format!("Skipped reparse point: {}", path.display()));
-            continue;
-        }
-        let entries = match fs::read_dir(&path) {
-            Ok(e) => e,
-            Err(e) => {
-                ctx.warn(source, format!("{}: {e}", path.display()));
-                continue;
-            }
-        };
-        for entry in entries {
+    walk_file_layers(root, max_depth, ctx, source, |depth, files, ctx| {
+        for path in files {
             ctx.check()?;
-            let entry = match entry {
-                Ok(e) => e,
-                Err(e) => {
-                    ctx.warn(source, e.to_string());
-                    continue;
-                }
-            };
-            let path = entry.path();
+            result.push((depth, path));
+        }
+        Ok(true)
+    })?;
+    Ok(result)
+}
+
+/// Visit all files at one depth before deciding whether to open any directories
+/// at the next depth. Steam's candidate cutoff must stop I/O, not just scoring.
+fn walk_file_layers(
+    root: &Path,
+    max_depth: usize,
+    ctx: &mut ScanContext,
+    source: &str,
+    mut layer: impl FnMut(usize, Vec<PathBuf>, &mut ScanContext) -> Result<bool, ScanError>,
+) -> Result<(), ScanError> {
+    let mut pending = vec![root.to_path_buf()];
+    for depth in 0..=max_depth {
+        let mut files = Vec::new();
+        let mut children = Vec::new();
+        for path in pending {
+            ctx.check()?;
             let metadata = match fs::symlink_metadata(&path) {
                 Ok(m) => m,
                 Err(e) => {
-                    ctx.warn(source, e.to_string());
+                    ctx.warn(source, format!("{}: {e}", path.display()));
                     continue;
                 }
             };
             if reparse(&metadata) {
+                ctx.warn(source, format!("Skipped reparse point: {}", path.display()));
                 continue;
             }
-            if metadata.is_dir()
-                && depth < max_depth
-                && (source == "Start Menu"
-                    || !(skip_directory_exact(&entry.file_name().to_string_lossy())
-                        || (source == "Folders"
-                            && entry
-                                .file_name()
-                                .to_string_lossy()
-                                .to_lowercase()
-                                .starts_with("crash"))))
-            {
-                pending.push((depth + 1, path));
-            } else if metadata.is_file() {
-                result.push((depth, path));
+            #[cfg(test)]
+            ctx.visited_directories.push(path.clone());
+            let entries = match fs::read_dir(&path) {
+                Ok(e) => e,
+                Err(e) => {
+                    ctx.warn(source, format!("{}: {e}", path.display()));
+                    continue;
+                }
+            };
+            for entry in entries {
+                ctx.check()?;
+                let entry = match entry {
+                    Ok(e) => e,
+                    Err(e) => {
+                        ctx.warn(source, e.to_string());
+                        continue;
+                    }
+                };
+                let path = entry.path();
+                let metadata = match fs::symlink_metadata(&path) {
+                    Ok(m) => m,
+                    Err(e) => {
+                        ctx.warn(source, e.to_string());
+                        continue;
+                    }
+                };
+                if reparse(&metadata) {
+                    continue;
+                }
+                if metadata.is_dir()
+                    && depth < max_depth
+                    && (source == "Start Menu"
+                        || !(skip_directory_exact(&entry.file_name().to_string_lossy())
+                            || (source == "Folders"
+                                && entry
+                                    .file_name()
+                                    .to_string_lossy()
+                                    .to_lowercase()
+                                    .starts_with("crash"))))
+                {
+                    children.push(path);
+                } else if metadata.is_file() {
+                    files.push(path);
+                }
             }
         }
+        ctx.check()?;
+        files.sort();
+        if !layer(depth, files, ctx)? || children.is_empty() {
+            break;
+        }
+        children.sort();
+        pending = children;
     }
-    result.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-    Ok(result)
+    Ok(())
 }
 pub fn scan_folders(
     folders: &[PathBuf],
@@ -480,7 +515,35 @@ pub fn scan_folders(
     Ok(deduplicate_apps(apps).0)
 }
 fn round_mb(bytes: u64) -> f64 {
-    ((bytes as f64 / 1048576.0) * 10.0).round() / 10.0
+    round_size_mb(bytes, 1048576)
+}
+
+/// Python round(units / 2**n, 1): nearest decimal tenth, ties to even.
+/// Round the exact binary value after Python's initial integer-to-f64 conversion,
+/// without introducing a second rounding from multiplying an f64 by ten.
+fn round_size_mb(units: u64, units_per_mb: u64) -> f64 {
+    debug_assert!(matches!(units_per_mb, 1024 | 1048576));
+    let units = units as f64;
+    let mb = units / units_per_mb as f64;
+    // At this magnitude an ulp is >=0.125 MiB: rounding to a decimal
+    // tenth cannot move the result to a different representable f64.
+    if mb >= (1u64 << 49) as f64 {
+        return mb;
+    }
+    let numerator = (units as u128) * 10;
+    let denominator = units_per_mb as u128;
+    let (tenths, remainder) = (numerator / denominator, numerator % denominator);
+    let rounded = tenths
+        + u128::from(
+            remainder * 2 > denominator || (remainder * 2 == denominator && tenths % 2 == 1),
+        );
+    rounded as f64 / 10.0
+}
+
+pub(crate) fn registry_size_mb(raw: &str) -> f64 {
+    raw.parse::<u64>()
+        .map(|n| round_size_mb(n, 1024))
+        .unwrap_or(0.0)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -761,22 +824,19 @@ pub fn scan_steam(
                         .ok_or_else(|| ScanError::Source("missing installdir".into()))?,
                 )?;
                 let root = safe_game_path(&dir.join("common"), &relative)?;
-                let files = walk_files(&root, 3, ctx, "Steam")?;
                 let mut candidates = Vec::new();
-                let mut current_depth = 0;
-                for (depth, path) in files {
-                    ctx.check()?;
-                    if depth != current_depth && candidates.len() >= 8 {
-                        break;
+                walk_file_layers(&root, 3, ctx, "Steam", |_depth, files, ctx| {
+                    for path in files {
+                        ctx.check()?;
+                        let text = path.to_string_lossy();
+                        if !is_exe(&text) || is_junk_exe(&text) {
+                            continue;
+                        }
+                        let size = path.metadata().map(|m| m.len()).unwrap_or(0);
+                        candidates.push((steam_exe_score(&text, name, size), path));
                     }
-                    current_depth = depth;
-                    let text = path.to_string_lossy();
-                    if !is_exe(&text) || is_junk_exe(&text) {
-                        continue;
-                    }
-                    let size = path.metadata().map(|m| m.len()).unwrap_or(0);
-                    candidates.push((steam_exe_score(&text, name, size), path));
-                }
+                    Ok(candidates.len() < 8)
+                })?;
                 candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
                 let Some((_, path)) = candidates.first() else {
                     return Ok(None);
