@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "msvc_crt": {
+    "name": "Microsoft MSVC CRT linked into the executable",
+    "reference_build_toolset": "Visual Studio Community 2026, MSVC 14.52.37025",
+    "linkage": "target-feature=+crt-static; direct VCRUNTIME/MSVCP DLL imports rejected by packaging",
+    "license": "Microsoft Visual Studio / Distributable Code terms, not MIT; licensed build toolchain required",
+    "url": "https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files",
+    "scope": "Linked code included in measured EXE bytes; no loose Microsoft runtime DLL or redistributable installer is shipped. Other builders must record their actual MSVC toolset. Clean-machine transitive prerequisites remain unverified."
+  },
+  "components": [
+    {
+      "name": "Rust standard library and compiler runtime dependency notices",
+      "version": "1.101.0",
+      "path": "runtime/rust-1.101.0-COPYRIGHT-library.html",
+      "sha256": "6FF267B906703BE75054CD9148037AD347F3AFA78F189108E60BD9933A0E3766",
+      "source": "Pinned rustup toolchain share/doc/rust/COPYRIGHT-library.html; rustc 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25 (2026-12-22)",
+      "url": "https://github.com/rust-lang/rust/tree/4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25/library",
+      "scope": "Conservative standard-library source/dependency inventory, not a claim every target-specific component is linked"
+    },
+    {
+      "name": "Inno Setup installer engine",
+      "version": "6.7.4",
+      "path": "runtime/inno-6.7.4-LICENSE.txt",
+      "sha256": "2E5346868C2A18434489824E11D65C3031620F792FEFC415D05F19CD441ABF5C",
+      "source": "license.txt extracted using official portable mode from Authenticode-valid Pyrsys B.V. installer, SHA256 A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C",
+      "url": "https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4",
+      "scope": "Installer only, not loaded by the application; original installer engine copyright/website retained"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Preserve audited license bytes and deterministic embedded notices on Windows.
+# Their recorded SHA256 values must survive checkout without CRLF conversion.
+assets/third-party/** -text
+assets/gpuroute.rc text eol=lf

@@ -1,0 +1,30 @@
+#include <windows.h>
+1 ICON "assets/icon.ico"
+1 VERSIONINFO
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "GpuRoute\0"
+   VALUE "FileDescription", "GpuRoute GPU preference manager\0"
+   VALUE "FileVersion", "1.1.0.0\0"
+   VALUE "InternalName", "GpuRoute\0"
+   VALUE "OriginalFilename", "GpuRoute.exe\0"
+   VALUE "ProductName", "GpuRoute\0"
+   VALUE "ProductVersion", "1.1.0\0"
+   VALUE "LegalCopyright", "GpuRoute contributors; MIT license\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END

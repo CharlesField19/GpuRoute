@@ -1,149 +1,82 @@
-name: Build & Release
+name: Verify Windows candidate (publication disabled)
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [rewrite/1.1.0]
+  pull_request:
   workflow_dispatch:
 
+# Deliberately no tag trigger, write token, release action, dispatch or upload-to-release.
+# Acceptance is incomplete. Restoring publication requires a separately reviewed change.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-windows:
+  candidate-windows:
     runs-on: windows-latest
-
+    timeout-minutes: 30
     steps:
-      - name: Check out release tag
+      - name: Check out candidate branch
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
+          persist-credentials: false
 
       - name: Set up pinned Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: clippy, rustfmt
 
-      - name: Validate release version
-        id: ver
-        shell: pwsh
-        env:
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          $tag = $env:REF_NAME
-          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "Invalid version tag: $tag" }
-          $metadata = cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw "cargo metadata failed" }
-          $packageVersion = ($metadata.packages | Where-Object name -eq "gpuroute" | Select-Object -First 1).version
-          $version = $tag.Substring(1)
-          if ($version -ne $packageVersion) { throw "Tag $tag does not match Cargo package version $packageVersion" }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          "version=$version" >> $env:GITHUB_OUTPUT
-
       - name: Format, test and lint
         shell: pwsh
         run: |
           cargo fmt --check
-          if ($LASTEXITCODE -ne 0) { throw "Formatting check failed" }
+          if ($LASTEXITCODE -ne 0) { throw 'Formatting failed' }
           cargo test --locked --all-targets
-          if ($LASTEXITCODE -ne 0) { throw "Rust tests failed" }
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
           cargo clippy --locked --all-targets -- -D warnings
-          if ($LASTEXITCODE -ne 0) { throw "Strict Clippy failed" }
-
-      - name: Build optimized Windows binary
-        shell: pwsh
-        run: |
+          if ($LASTEXITCODE -ne 0) { throw 'Clippy failed' }
           cargo build --locked --release --bin GpuRoute
-          if ($LASTEXITCODE -ne 0) { throw "Release build failed" }
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
 
-      - name: Stage single-file and portable packages
+      - name: Verify embedded license inventory is current
         shell: pwsh
-        env:
-          TAG: ${{ steps.ver.outputs.tag }}
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $exe = "target\release\GpuRoute.exe"
-          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Release EXE not found" }
-          $exeBytes = (Get-Item -LiteralPath $exe).Length
-          if ($exeBytes -gt 15MB) { throw "EXE exceeds 15 MiB: $exeBytes bytes" }
+        run: ./scripts/update-embedded-notices.ps1 -WorkDirectory artifacts/notices-check -Check
 
-          New-Item -ItemType Directory -Path "dist\GpuRoute" -Force | Out-Null
-          Copy-Item -LiteralPath $exe -Destination "dist\GpuRoute\GpuRoute.exe"
-          Copy-Item -LiteralPath "LICENSE" -Destination "dist\GpuRoute\LICENSE"
-          Copy-Item -LiteralPath $exe -Destination "dist\GpuRoute-$env:TAG-win64.exe"
-          Compress-Archive -Path "dist\GpuRoute" -DestinationPath "dist\GpuRoute-$env:TAG-win64-portable.zip" -CompressionLevel Optimal
+      - name: Obtain verified portable tools (no system installation)
+        shell: pwsh
+        run: ./scripts/get-candidate-tools.ps1 -Output artifacts/tools
 
-          $runtimeBytes = (Get-ChildItem -LiteralPath "dist\GpuRoute" -Recurse -File | Measure-Object -Property Length -Sum).Sum
-          if ($runtimeBytes -gt 20MB) { throw "Portable runtime exceeds 20 MiB: $runtimeBytes bytes" }
-          Get-ChildItem -LiteralPath "dist\GpuRoute" -Recurse -File | Select-Object FullName, Length
-
-      - name: Install Inno Setup
+      - name: Validate workflow and negative packaging contracts
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          & ./artifacts/tools/actionlint/actionlint.exe -shellcheck= -pyflakes= .github/workflows/release.yml
+          if ($LASTEXITCODE -ne 0) { throw 'Workflow validation failed' }
+          ./scripts/test-candidate-contracts.ps1 -Output artifacts/contracts
 
-      - name: Build and test isolated installer
+      - name: Package and smoke actual staged and ZIP-extracted executables
         shell: pwsh
-        env:
-          TAG: ${{ steps.ver.outputs.tag }}
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-          if (-not $iscc) {
-            $roots = @("${env:ProgramFiles(x86)}", "$env:ProgramFiles") | Where-Object { $_ }
-            foreach ($root in $roots) {
-              $compiler = Get-ChildItem -Path (Join-Path $root "Inno Setup *") -Filter "ISCC.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($compiler) { $iscc = $compiler.FullName; break }
-            }
-          }
-          if (-not $iscc) { throw "Inno Setup compiler was not found after installation" }
-          $compilerArgs = @("/DAppVersion=$env:VERSION", "/DOutputBaseFilename=GpuRoute-$env:TAG-Setup", "installer\GpuRoute.iss")
-          & $iscc @compilerArgs
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+        run: ./scripts/package-candidate.ps1 -Output dist/candidate -SmokeBackend software
 
-          $setup = "dist\GpuRoute-$env:TAG-Setup.exe"
-          if (-not (Test-Path -LiteralPath $setup -PathType Leaf)) { throw "Installer output is missing" }
-          $installDir = Join-Path $env:RUNNER_TEMP "GpuRoute-install-test"
-          & $setup /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$installDir"
-          if ($LASTEXITCODE -ne 0) { throw "Isolated installer test failed" }
-          $installedExe = Join-Path $installDir "GpuRoute.exe"
-          if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) { throw "Installed executable is missing" }
-          if ((Get-FileHash -LiteralPath $installedExe -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath "target\release\GpuRoute.exe" -Algorithm SHA256).Hash) { throw "Installed executable hash mismatch" }
-          $uninstaller = Join-Path $installDir "unins000.exe"
-          & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if ($LASTEXITCODE -ne 0) { throw "Isolated uninstall test failed" }
-          if (Test-Path -LiteralPath $installedExe) { throw "Uninstall left the application executable behind" }
-
-      - name: Verify release artifacts
+      - name: Compile production-identity installer, NEVER execute it
         shell: pwsh
-        env:
-          TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          $artifacts = @(
-            "dist\GpuRoute-$env:TAG-win64.exe",
-            "dist\GpuRoute-$env:TAG-win64-portable.zip",
-            "dist\GpuRoute-$env:TAG-Setup.exe"
-          )
-          foreach ($artifact in $artifacts) {
-            if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Release artifact missing: $artifact" }
-            $file = Get-Item -LiteralPath $artifact
-            if ($file.Length -le 0) { throw "Release artifact is empty: $artifact" }
-            Write-Host "$($file.Name) ($($file.Length) bytes) SHA256=$((Get-FileHash $file.FullName -Algorithm SHA256).Hash)"
-          }
+          $runtime = (Resolve-Path dist/candidate/GpuRoute).Path
+          $output = (Resolve-Path dist/candidate).Path
+          & ./artifacts/tools/inno-portable/ISCC.exe "/DRuntimeSource=$runtime" "/O$output" /DAppVersion=1.1.0 /DOutputBaseFilename=GpuRoute-v1.1.0-Setup installer/GpuRoute.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compile failed' }
+          if (-not (Test-Path dist/candidate/GpuRoute-v1.1.0-Setup.exe)) { throw 'Installer missing' }
 
-      - name: Create draft GitHub Release
-        uses: softprops/action-gh-release@v3
-        if: github.ref_type == 'tag'
+      # CI virtual display/GPU is not reference-host performance acceptance.
+      - name: Retain candidate evidence, not a GitHub Release
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.ver.outputs.tag }}
-          name: "GpuRoute ${{ steps.ver.outputs.tag }}"
-          body: "Rust Windows build candidate. Publish this draft only after all platform acceptance gates are complete."
-          draft: true
-          fail_on_unmatched_files: true
-          files: |
-            dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64.exe
-            dist/GpuRoute-${{ steps.ver.outputs.tag }}-win64-portable.zip
-            dist/GpuRoute-${{ steps.ver.outputs.tag }}-Setup.exe
+          name: GpuRoute-1.1.0-candidate-NOT-ACCEPTED
+          if-no-files-found: error
+          path: |
+            dist/candidate/GpuRoute-v1.1.0-win64.exe
+            dist/candidate/GpuRoute-v1.1.0-win64-portable.zip
+            dist/candidate/GpuRoute-v1.1.0-Setup.exe
+            dist/candidate/manifest.json
+            dist/candidate/*-smoke/
+            artifacts/contracts/
+            artifacts/tools/provenance.json

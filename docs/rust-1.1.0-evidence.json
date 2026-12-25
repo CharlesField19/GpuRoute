@@ -1,0 +1,1673 @@
+﻿{
+    "schema_version":  1,
+    "release_status":  "BLOCKED_NOT_ACCEPTED",
+    "source_base":  "6b13415 plus Task4 owned changes",
+    "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+    "artifacts":  [
+                      {
+                          "name":  "GpuRoute-v1.1.0-win64.exe",
+                          "bytes":  13542400,
+                          "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26"
+                      },
+                      {
+                          "name":  "GpuRoute-v1.1.0-win64-portable.zip",
+                          "bytes":  4207064,
+                          "sha256":  "6C2C7235D59B1F5FE84DA89730EB288AFF8F0B2472AC1DEF6FBB24F998AB7E68"
+                      },
+                      {
+                          "name":  "GpuRoute-v1.1.0-Setup.exe",
+                          "bytes":  5020693,
+                          "sha256":  "4FA77E382C8D1A433DA7D873FE767F1CD464955216203CDE44F3A0C72E389E39"
+                      }
+                  ],
+    "pe":  {
+               "machine":  "x64",
+               "file_version":  "1.1.0.0",
+               "product_version":  "1.1.0",
+               "resource_types":  [
+                                      3,
+                                      14,
+                                      16
+                                  ],
+               "matching_product_icon_images":  7,
+               "direct_import_dlls":  [
+                                          "ADVAPI32.dll",
+                                          "api-ms-win-core-synch-l1-2-0.dll",
+                                          "bcryptprimitives.dll",
+                                          "d3dcompiler_47.dll",
+                                          "dwmapi.dll",
+                                          "dxgi.dll",
+                                          "GDI32.dll",
+                                          "imm32.dll",
+                                          "KERNEL32.dll",
+                                          "ntdll.dll",
+                                          "ole32.dll",
+                                          "oleaut32.dll",
+                                          "OPENGL32.dll",
+                                          "SHELL32.dll",
+                                          "shlwapi.dll",
+                                          "uiautomationcore.dll",
+                                          "user32.dll",
+                                          "uxtheme.dll"
+                                      ],
+               "import_scope":  "Direct PE imports only; loaded module inventory also includes driver/transitive dependencies. Clean-machine prerequisites require separate validation."
+           },
+    "runtime_bytes":  18621980,
+    "runtime_files":  [
+                          {
+                              "path":  "GpuRoute-live.cmd",
+                              "bytes":  141,
+                              "sha256":  "01A88433F4A3119E5309F97F1768379B8B8917BF62F2F03562AB779AD6258F4B"
+                          },
+                          {
+                              "path":  "GpuRoute.exe",
+                              "bytes":  13542400,
+                              "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26"
+                          },
+                          {
+                              "path":  "LICENSE",
+                              "bytes":  1099,
+                              "sha256":  "E691A966F2727332C45AD4957E5FCF491D173637BF78787A04E8B0EFFA904092"
+                          },
+                          {
+                              "path":  "NOTICES.txt",
+                              "bytes":  4754943,
+                              "sha256":  "F1A1E8CF425C6CDFDB376E7E09E32132435CB647E348D53C738CAE0F6F20A3CC"
+                          },
+                          {
+                              "path":  "README.txt",
+                              "bytes":  1275,
+                              "sha256":  "6C7478F66C6A3BDFE13B647D7F9813D0BE94BAB507733B777BF1DB0B595563AF"
+                          },
+                          {
+                              "path":  "THIRD-PARTY-NOTICES\\inventory.json",
+                              "bytes":  297443,
+                              "sha256":  "682D6B8F04BBF7A1C44EF07C1EC0FCF0F88EEB37ED97E0E37AD7372C04BD26A1"
+                          },
+                          {
+                              "path":  "THIRD-PARTY-NOTICES\\runtime-sources.json",
+                              "bytes":  1999,
+                              "sha256":  "46FBA30BE86D5D193FF56BC6D1DD1AF61853404771B2E9136B2905C7D29F03BC"
+                          },
+                          {
+                              "path":  "THIRD-PARTY-NOTICES\\upstream-sources.json",
+                              "bytes":  22680,
+                              "sha256":  "B3E1C063E976A2A73223602D9FDFAADA88889406C556F650537EFA02C77D96B4"
+                          }
+                      ],
+    "os":  {
+               "Caption":  "Microsoft Windows 11 Pro",
+               "Version":  "10.0.26200",
+               "OSArchitecture":  "64-bit"
+           },
+    "cpu":  "12th Gen Intel(R) Core(TM) i5-12400F",
+    "logical_processors":  12,
+    "measured_utc":  "2026-12-25T16:53:31.9698974Z",
+    "samples_per_backend":  10,
+    "sample_results":  [
+                           {
+                               "backend":  "hardware",
+                               "sample":  0,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2481.7645,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  298.54190000000006,
+                                              "first_list_from_ready_cpu_ms":  7.549799999999999,
+                                              "first_ui_cpu_ms":  235.6663,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.163000000000004,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6382,
+                                              "search_through_next_ui_cpu_ms":  7.2363,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  1,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2450.0080000000003,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  290.26809999999995,
+                                              "first_list_from_ready_cpu_ms":  7.6411,
+                                              "first_ui_cpu_ms":  226.8308,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.690599999999996,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6096,
+                                              "search_through_next_ui_cpu_ms":  6.252,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  2,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2466.2349,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  288.57779999999997,
+                                              "first_list_from_ready_cpu_ms":  7.4674,
+                                              "first_ui_cpu_ms":  225.5674,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.2982,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6315,
+                                              "search_through_next_ui_cpu_ms":  6.9492,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  3,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2449.6751,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  289.87429999999995,
+                                              "first_list_from_ready_cpu_ms":  7.4117999999999995,
+                                              "first_ui_cpu_ms":  227.1974,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  61.9161,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.617999999999999,
+                                              "search_through_next_ui_cpu_ms":  6.3709,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  4,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2469.4964,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  290.4717,
+                                              "first_list_from_ready_cpu_ms":  7.1322,
+                                              "first_ui_cpu_ms":  227.99020000000002,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  61.7859,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6634,
+                                              "search_through_next_ui_cpu_ms":  7.3194,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  5,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2458.0242000000003,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  290.8947,
+                                              "first_list_from_ready_cpu_ms":  7.3848,
+                                              "first_ui_cpu_ms":  228.0782,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.0772,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6577,
+                                              "search_through_next_ui_cpu_ms":  6.3007,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  6,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2467.317,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  289.824,
+                                              "first_list_from_ready_cpu_ms":  7.5606,
+                                              "first_ui_cpu_ms":  226.8531,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.2718,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6571,
+                                              "search_through_next_ui_cpu_ms":  7.1893,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  7,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2461.4392000000003,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  293.3225,
+                                              "first_list_from_ready_cpu_ms":  11.245700000000001,
+                                              "first_ui_cpu_ms":  227.3721,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  65.1909,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.4225,
+                                              "search_through_next_ui_cpu_ms":  6.8312,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  8,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2466.3275000000003,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  288.7319,
+                                              "first_list_from_ready_cpu_ms":  7.4345,
+                                              "first_ui_cpu_ms":  226.188,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  61.8137,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6254,
+                                              "search_through_next_ui_cpu_ms":  7.2763,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "hardware",
+                               "sample":  9,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2463.3123,
+                               "result":  {
+                                              "adapter":  "NVIDIA Quadro P1000",
+                                              "device_type":  "DiscreteGpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  294.1735,
+                                              "first_list_from_ready_cpu_ms":  7.628399999999999,
+                                              "first_ui_cpu_ms":  230.8238,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  14,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  62.6188,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6536,
+                                              "search_through_next_ui_cpu_ms":  5.8683,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  0,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2629.0921000000003,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  281.3719,
+                                              "first_list_from_ready_cpu_ms":  8.7525,
+                                              "first_ui_cpu_ms":  212.4025,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  68.2401,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6610000000000005,
+                                              "search_through_next_ui_cpu_ms":  8.4721,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  1,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2638.3968,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  288.9592,
+                                              "first_list_from_ready_cpu_ms":  8.648299999999999,
+                                              "first_ui_cpu_ms":  209.74960000000002,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  78.1714,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.916,
+                                              "search_through_next_ui_cpu_ms":  8.713999999999999,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  2,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2617.2792,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  288.5002,
+                                              "first_list_from_ready_cpu_ms":  8.6322,
+                                              "first_ui_cpu_ms":  212.3326,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  75.4501,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6397,
+                                              "search_through_next_ui_cpu_ms":  8.489500000000001,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  3,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2619.6174,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  274.8216,
+                                              "first_list_from_ready_cpu_ms":  8.3085,
+                                              "first_ui_cpu_ms":  208.78969999999998,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  65.05930000000001,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.7291,
+                                              "search_through_next_ui_cpu_ms":  8.5511,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  4,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2632.6009,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  291.9742,
+                                              "first_list_from_ready_cpu_ms":  8.828199999999999,
+                                              "first_ui_cpu_ms":  208.2954,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  82.9574,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.657,
+                                              "search_through_next_ui_cpu_ms":  8.378200000000001,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  5,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2646.7676,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  292.6576,
+                                              "first_list_from_ready_cpu_ms":  8.8438,
+                                              "first_ui_cpu_ms":  210.79899999999998,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  12,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  80.8188,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6943,
+                                              "search_through_next_ui_cpu_ms":  8.3751,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  6,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2627.9658,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  282.7169,
+                                              "first_list_from_ready_cpu_ms":  8.7133,
+                                              "first_ui_cpu_ms":  211.6319,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  70.3582,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6242,
+                                              "search_through_next_ui_cpu_ms":  8.6963,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  7,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2636.6666,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  289.8051,
+                                              "first_list_from_ready_cpu_ms":  7.8712,
+                                              "first_ui_cpu_ms":  209.8374,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  79.0009,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  5.2731,
+                                              "search_through_next_ui_cpu_ms":  9.6381,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  8,
+                               "language":  "zh_CN",
+                               "theme":  "dark",
+                               "process_to_clean_exit_ms":  2637.6521000000002,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  289.7953,
+                                              "first_list_from_ready_cpu_ms":  8.5479,
+                                              "first_ui_cpu_ms":  210.1608,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  78.88820000000001,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  4.6842999999999995,
+                                              "search_through_next_ui_cpu_ms":  8.794400000000001,
+                                              "version":  "1.1.0"
+                                          }
+                           },
+                           {
+                               "backend":  "software",
+                               "sample":  9,
+                               "language":  "en_US",
+                               "theme":  "light",
+                               "process_to_clean_exit_ms":  2654.5028,
+                               "result":  {
+                                              "adapter":  "Microsoft Basic Render Driver",
+                                              "device_type":  "Cpu",
+                                              "error":  null,
+                                              "first_list_cpu_ms":  303.6115,
+                                              "first_list_from_ready_cpu_ms":  8.8315,
+                                              "first_ui_cpu_ms":  217.19359999999998,
+                                              "font":  "Font unavailable / 字体不可用: Segoe UI Variable Text; using / 使用 Segoe UI / Cascadia Mono",
+                                              "frames":  11,
+                                              "mode":  "Preview",
+                                              "note":  "CPU/controller timings are NOT input-to-present latency. MOCK_CONTROLLER smoke uses isolated memory and never opens production config/preferences. READ_ONLY_CHECK is a separate explicitly requested native read-only scan; it never writes preferences/configuration or launches apps.",
+                                              "rows":  5000,
+                                              "scan_commit_ms":  85.04870000000001,
+                                              "scenario":  "MOCK_CONTROLLER",
+                                              "scenario_passed":  true,
+                                              "screenshot_saved":  true,
+                                              "search_controller_ms":  5.908799999999999,
+                                              "search_through_next_ui_cpu_ms":  8.487400000000001,
+                                              "version":  "1.1.0"
+                                          }
+                           }
+                       ],
+    "distributions":  [
+                          {
+                              "backend":  "hardware",
+                              "metric":  "first_ui_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  225.5674,
+                                                   "median":  227.28474999999997,
+                                                   "p95":  235.6663,
+                                                   "max":  235.6663
+                                               }
+                          },
+                          {
+                              "backend":  "hardware",
+                              "metric":  "first_list_from_ready_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  7.1322,
+                                                   "median":  7.5085999999999995,
+                                                   "p95":  11.2457,
+                                                   "max":  11.2457
+                                               }
+                          },
+                          {
+                              "backend":  "hardware",
+                              "metric":  "scan_commit_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  61.7859,
+                                                   "median":  62.2174,
+                                                   "p95":  65.1909,
+                                                   "max":  65.1909
+                                               }
+                          },
+                          {
+                              "backend":  "hardware",
+                              "metric":  "search_controller_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  4.4225,
+                                                   "median":  4.63485,
+                                                   "p95":  4.6634,
+                                                   "max":  4.6634
+                                               }
+                          },
+                          {
+                              "backend":  "hardware",
+                              "metric":  "search_through_next_ui_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  5.8683,
+                                                   "median":  6.8902,
+                                                   "p95":  7.3194,
+                                                   "max":  7.3194
+                                               }
+                          },
+                          {
+                              "backend":  "hardware",
+                              "metric":  "process_to_clean_exit_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  2449.6751,
+                                                   "median":  2464.7736,
+                                                   "p95":  2481.7645,
+                                                   "max":  2481.7645
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "first_ui_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  208.2954,
+                                                   "median":  210.4799,
+                                                   "p95":  217.1936,
+                                                   "max":  217.1936
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "first_list_from_ready_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  7.8712,
+                                                   "median":  8.6808,
+                                                   "p95":  8.8438,
+                                                   "max":  8.8438
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "scan_commit_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  65.059300000000007,
+                                                   "median":  78.529800000000009,
+                                                   "p95":  85.048700000000011,
+                                                   "max":  85.048700000000011
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "search_controller_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  4.6242,
+                                                   "median":  4.6892999999999994,
+                                                   "p95":  5.9087999999999994,
+                                                   "max":  5.9087999999999994
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "search_through_next_ui_cpu_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  8.3751,
+                                                   "median":  8.5203,
+                                                   "p95":  9.6381,
+                                                   "max":  9.6381
+                                               }
+                          },
+                          {
+                              "backend":  "software",
+                              "metric":  "process_to_clean_exit_ms",
+                              "distribution":  {
+                                                   "n":  10,
+                                                   "min":  2617.2792,
+                                                   "median":  2634.63375,
+                                                   "p95":  2654.5028,
+                                                   "max":  2654.5028
+                                               }
+                          }
+                      ],
+    "idle":  [
+                 {
+                     "backend":  "hardware",
+                     "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+                     "adapter":  "NVIDIA Quadro P1000",
+                     "device_type":  "DiscreteGpu",
+                     "private_max_bytes":  155480064,
+                     "private_mean_bytes":  155480064,
+                     "working_set_max_bytes":  121667584,
+                     "samples":  [
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     },
+                                     {
+                                         "private_bytes":  155480064,
+                                         "working_set_bytes":  121667584
+                                     }
+                                 ],
+                     "observation_ms":  10113.2014,
+                     "cpu_percent_total_machine":  0,
+                     "cpu_percent_one_core":  0,
+                     "clean_exit":  true,
+                     "modules":  [
+                                     {
+                                         "name":  "GpuRoute.exe",
+                                         "origin":  "bundled-runtime"
+                                     },
+                                     {
+                                         "name":  "ntdll.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "KERNEL32.DLL",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "KERNELBASE.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shlwapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ucrtbase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "user32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "win32u.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "GDI32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "gdi32full.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msvcp_win.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "oleaut32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "combase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "RPCRT4.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ole32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shell32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "bcryptprimitives.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ADVAPI32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msvcrt.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "sechost.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "imm32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "OPENGL32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "uiautomationcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dxgi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3dcompiler_47.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dwmapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "uxtheme.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "GLU32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "powrprof.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptsp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dxcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "UMPDC.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "MSCTF.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "kernel.appcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "clbcatq.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dataexchange.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "twinapi.appcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "explorerframe.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3d12.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "directxdatabasehelper.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cfgmgr32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "D3D12Core.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvldumdx.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "VERSION.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msasn1.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptnet.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "CRYPT32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptbase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "wldp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "drvstore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "devobj.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "wintrust.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "imagehlp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "rsaenh.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "bcrypt.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvgpucomp64.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "NvMemMapStoragex.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "WINMM.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvwgf2umx.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "windows.storage.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvspcap64.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "profapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ntmarta.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvppex.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "D3DSCache.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "USERENV.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3d10warp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dcomp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "Microsoft.Internal.WarpPal.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "sxs.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "textinputframework.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "IconCodecService.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "WindowsCodecs.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     }
+                                 ],
+                     "gpu_memory":  [
+                                        {
+                                            "counter":  "dedicated usage",
+                                            "bytes_sum_across_pid_adapter_instances":  41201664,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  0,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  41201664,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        },
+                                        {
+                                            "counter":  "shared usage",
+                                            "bytes_sum_across_pid_adapter_instances":  45408256,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  0,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  45408256,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        },
+                                        {
+                                            "counter":  "total committed",
+                                            "bytes_sum_across_pid_adapter_instances":  86614016,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  4096,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_2168_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  86609920,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        }
+                                    ],
+                     "gpu_memory_error":  null
+                 },
+                 {
+                     "backend":  "software",
+                     "sha256":  "DC1C67DDB766359015BB1BE1D0F8AD8758E06C25C066CDADE82AC9B31459ED26",
+                     "adapter":  "Microsoft Basic Render Driver",
+                     "device_type":  "Cpu",
+                     "private_max_bytes":  128135168,
+                     "private_mean_bytes":  128135168,
+                     "working_set_max_bytes":  113582080,
+                     "samples":  [
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     },
+                                     {
+                                         "private_bytes":  128135168,
+                                         "working_set_bytes":  113582080
+                                     }
+                                 ],
+                     "observation_ms":  10129.8873,
+                     "cpu_percent_total_machine":  0.025707755570653454,
+                     "cpu_percent_one_core":  0.30849306684784145,
+                     "clean_exit":  true,
+                     "modules":  [
+                                     {
+                                         "name":  "GpuRoute.exe",
+                                         "origin":  "bundled-runtime"
+                                     },
+                                     {
+                                         "name":  "ntdll.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "KERNEL32.DLL",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "KERNELBASE.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shlwapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ucrtbase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "user32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "win32u.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "GDI32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "gdi32full.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msvcp_win.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "oleaut32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "combase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "RPCRT4.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ole32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shell32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "bcryptprimitives.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ADVAPI32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msvcrt.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "sechost.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "imm32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "OPENGL32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "uiautomationcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3dcompiler_47.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dxgi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dwmapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "uxtheme.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "GLU32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptsp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "powrprof.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dxcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "UMPDC.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "MSCTF.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "shcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "kernel.appcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "clbcatq.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dataexchange.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "twinapi.appcore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "explorerframe.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3d12.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "directxdatabasehelper.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cfgmgr32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "D3D12Core.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvldumdx.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "VERSION.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "msasn1.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptnet.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "CRYPT32.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "cryptbase.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "wldp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "drvstore.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "devobj.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "wintrust.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "imagehlp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "rsaenh.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "bcrypt.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvgpucomp64.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "NvMemMapStoragex.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "WINMM.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvwgf2umx.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "windows.storage.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvspcap64.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "profapi.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "ntmarta.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "nvppex.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "D3DSCache.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "USERENV.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "d3d10warp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "dcomp.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "Microsoft.Internal.WarpPal.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "sxs.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "textinputframework.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "IconCodecService.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     },
+                                     {
+                                         "name":  "WindowsCodecs.dll",
+                                         "origin":  "Windows-or-driver-store"
+                                     }
+                                 ],
+                     "gpu_memory":  [
+                                        {
+                                            "counter":  "dedicated usage",
+                                            "bytes_sum_across_pid_adapter_instances":  14393344,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  0,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  14393344,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        },
+                                        {
+                                            "counter":  "shared usage",
+                                            "bytes_sum_across_pid_adapter_instances":  42049536,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  24510464,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  17539072,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        },
+                                        {
+                                            "counter":  "total committed",
+                                            "bytes_sum_across_pid_adapter_instances":  57040896,
+                                            "instances":  [
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x0000b4e4_phys_0",
+                                                                  "bytes":  25108480,
+                                                                  "status":  0
+                                                              },
+                                                              {
+                                                                  "instance":  "pid_21032_luid_0x00000000_0x00296b8c_phys_0",
+                                                                  "bytes":  31932416,
+                                                                  "status":  0
+                                                              }
+                                                          ]
+                                        }
+                                    ],
+                     "gpu_memory_error":  null
+                 }
+             ],
+    "failed_local_gates":  [
+
+                           ],
+    "contracts":  {
+                      "status":  "PASS",
+                      "negative_cases":  [
+                                             "empty distribution",
+                                             "wrong build hash",
+                                             "missing expected build hash",
+                                             "non-PE executable rejected",
+                                             "fewer than ten samples rejected",
+                                             "unknown package renderer rejected",
+                                             "incorrect smoke rows",
+                                             "incorrect smoke scenario",
+                                             "incorrect smoke mode",
+                                             "incorrect smoke version",
+                                             "incorrect smoke scenario_passed",
+                                             "incorrect smoke screenshot_saved",
+                                             "incorrect smoke font",
+                                             "incorrect smoke error",
+                                             "incorrect smoke device_type",
+                                             "incorrect smoke frames",
+                                             "missing screenshot bytes",
+                                             "GUI-safe checked nonzero exit contract",
+                                             "bounded wait terminates owned child"
+                                         ],
+                      "distribution":  "median=5.5 nearest-rank-P95=10 for 1..10",
+                      "workflow":  "read-only, no publication path",
+                      "installer":  "STATIC ONLY; stable AppId, explicit live shortcuts, no user-data deletion",
+                      "scope":  "Synthetic contracts only, NOT native installer or OS acceptance"
+                  },
+    "tools":  {
+                  "inno":  {
+                               "publisher":  "CN=Pyrsys B.V., O=Pyrsys B.V., S=Noord-Holland, C=NL",
+                               "url":  "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe",
+                               "sha256":  "A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C",
+                               "compiler_sha256":  "F02FA0E5F237B47D7ED1EDAE9B991866EC94FE02AF61EB6A73E94F92FE8E0604",
+                               "certificate":  "E0AB19C8D38CBF9C44709925122A7A02F8C70CB7"
+                           },
+                  "actionlint":  {
+                                     "sha256":  "6E7241B51E6817EA6A047693D8E6FED13B31819C9A0DD6C5A726E1592D22F6E9",
+                                     "url":  "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip"
+                                 },
+                  "semantics":  [
+                                    "https://github.com/jrsoftware/issrc/blob/is-6_7_4/isportable.iss",
+                                    "https://github.com/jrsoftware/issrc/blob/is-6_7_4/setup.iss",
+                                    "https://jrsoftware.org/inno-setup/downloads/verify"
+                                ]
+              },
+    "external_gates":  [
+                           {
+                               "status":  "UNAVAILABLE_NOT_PASSED",
+                               "gate":  "Windows10 and clean Windows10/11 prerequisites"
+                           },
+                           {
+                               "status":  "UNAVAILABLE_NOT_PASSED",
+                               "gate":  "Real fresh/actual-v1.0.3-upgrade/uninstall and residual policy"
+                           },
+                           {
+                               "status":  "UNAVAILABLE_NOT_PASSED",
+                               "gate":  "Multiple physical GPU routing and authorized live actions"
+                           },
+                           {
+                               "status":  "NOT_MEASURED",
+                               "gate":  "First interactive and actual input-to-present latency"
+                           },
+                           {
+                               "status":  "NOT_MEASURED",
+                               "gate":  "Cold boot/cache startup distribution"
+                           },
+                           {
+                               "status":  "UNAVAILABLE_NOT_PASSED",
+                               "gate":  "Native high-DPI/UI-scale boundary and manual scroll/input matrix"
+                           },
+                           {
+                               "status":  "PENDING_CONTROLLER",
+                               "gate":  "Independent Task4 and whole-branch review"
+                           }
+                       ],
+    "scope":  "Whitelisted sanitized engineering evidence, not release approval. No machine/user paths or hostnames. Warm-cache CPU callback/controller markers are not first-interactive/input-to-present. WDDM PID-correlated values are separate overlapping counters at one instant, not peak or additive process memory. Runtime sum includes every bundled file and all embedded code/notices; clean/transitive prerequisites still need external validation."
+}

@@ -1,0 +1,4 @@
+# Candidate single-EXE packaging must not depend on an installed VC runtime.
+# Applies only to the supported Windows x64 MSVC target; renderer features stay pinned.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
