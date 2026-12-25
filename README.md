@@ -26,20 +26,6 @@
 | `GpuRoute-vX.X.X-win64.exe` | 绿色单文件版，双击即用。 / Portable single-file executable. |
 | `GpuRoute-vX.X.X-Setup.exe` | 标准安装版，含快捷方式与系统卸载项。 / Installer with shortcuts and an uninstall entry. |
 
-## 自动构建与发布 Release / Automated build and release
-
-仓库已内置 `.github/workflows/release.yml`。 / The repository includes `.github/workflows/release.yml`.
-
-1. 在 GitHub 仓库 **Settings → Actions → General → Workflow permissions** 中选择 **Read and write permissions**。 / In repository **Settings → Actions → General → Workflow permissions**, select **Read and write permissions**.
-2. 推送版本标签（例如 `git tag v1.0.0 && git push origin v1.0.0`），或在 **Actions → Build & Release → Run workflow** 手动触发。 / Push a version tag (for example, `git tag v1.0.0 && git push origin v1.0.0`), or run it manually from **Actions → Build & Release → Run workflow**.
-3. 工作流会构建单文件 EXE、便携 ZIP 和 Setup.exe，并发布到对应 Release。 / The workflow builds the single-file EXE, portable ZIP, and Setup.exe, then attaches them to the matching Release.
-
-## 本地运行与打包 / Run and build locally
-
-- 直接运行：双击 `run.bat`。 / Run directly: double-click `run.bat`.
-- 本地打包单文件 EXE：双击 `build_exe.bat`。 / Build a single-file EXE locally: double-click `build_exe.bat`.
-- 演示模式：`python main.py --demo`。 / Demo mode: `python main.py --demo`.
-
 ## 许可证 / License
 
 [MIT License](LICENSE)。
