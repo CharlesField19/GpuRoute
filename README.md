@@ -5,27 +5,140 @@
 <h1 align="center">GpuRoute</h1>
 
 <p align="center">
-  轻量级 Windows 显卡路由管理工具，打开即列出已安装软件并直写系统显示卡设置。<br />
-  A lightweight Windows GPU routing manager that lists installed apps and writes directly to system graphics preferences.
+  一款面向多显卡 Windows 电脑的应用显卡路由管理工具。
 </p>
 
-## 功能特点 / Features
+**语言 / Language：** 简体中文 · [English](README.en.md)
 
-- **白名单扫描 / Allowlisted scanning**：基于开始菜单快捷方式、严格规则的卸载注册表、`App Paths`、Steam 清单与已有显卡设置构建软件列表，默认不盲扫系统目录。 Builds the app list from Start Menu shortcuts, carefully filtered uninstall registry entries, `App Paths`, Steam manifests, and existing GPU preferences—without blindly scanning system directories.
-- **双向同步与清理 / Sync and cleanup**：完整镜像 `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`，识别失效项与商店应用，支持单项删除与一键清理失效项。 Mirrors `HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, detects stale entries and Store apps, and supports individual removal or one-click stale-entry cleanup.
-- **原生显卡识别 / Native GPU detection**：通过 `dxgi.dll` 读取显卡 `VendorId / DeviceId / SubSysId`，按 `4-4-8` 标准格式生成 `SpecificAdapter` 标识；单卡环境自动隐藏具体显卡选项，仅保留 `系统默认 / 节能 / 高性能`。 Reads `VendorId / DeviceId / SubSysId` via `dxgi.dll` and generates `SpecificAdapter` identifiers in the standard `4-4-8` format. On single-GPU systems, specific adapter choices are hidden; only `System default / Power saving / High performance` remain.
-- **界面与设置 / UI and settings**：Fluent 深浅双色主题，支持语言、缩放、字号、字体、动画与硬件加速配置，即时保存至 `%APPDATA%\GpuRoute\settings.json`。 Fluent light and dark themes, with language, scaling, font size, font, animation, and hardware acceleration settings saved to `%APPDATA%\GpuRoute\settings.json`.
+GpuRoute 主要适用于安装了两张或更多显卡的 Windows 电脑。它可以帮助你管理不同软件应该使用哪一块显卡，例如让游戏和渲染软件使用独立显卡，让日常应用使用集成显卡，从而在性能和功耗之间进行更方便的取舍。
 
-## 发布版本说明 / Release downloads
+## 我想解决的问题
 
-前往 GitHub **Releases** 下载以下 Windows 版本： / Download a Windows build from GitHub **Releases**:
+Windows 本身提供了按应用设置显卡的功能，但实际使用时通常需要手动完成几个步骤：
 
-| 文件 / File | 说明 / Description |
+1. 打开 Windows 图形设置；
+2. 找到或添加应用；
+3. 手动浏览并定位到对应的 `.exe` 文件；
+4. 选择节能、高性能或某一块具体显卡。
+
+这个过程有几个明显的问题：
+
+- 不容易找到软件真正使用的 `.exe` 文件；
+- 同一个软件目录中可能存在多个可执行文件；
+- 选错启动器、更新程序或辅助程序后，设置可能不会生效；
+- 软件数量较多时，逐个查找和配置非常麻烦；
+- Windows 设置页面更适合偶尔配置，不适合长期管理大量应用。
+
+GpuRoute 的目标就是解决这些繁琐步骤。它会从常见的软件来源中整理应用列表，显示应用对应的可执行文件路径，并将显卡偏好直接写入 Windows 的图形设置中。
+
+## 功能特点
+
+### 应用扫描
+
+GpuRoute 会从多个常见位置查找应用：
+
+- Windows 开始菜单快捷方式；
+- Windows 已安装程序列表；
+- `App Paths` 注册表项；
+- Steam 游戏库；
+- 已经配置过显卡偏好的应用；
+- 用户手动添加的目录。
+
+扫描时会尽量排除卸载程序、安装程序、运行库、更新程序和其他辅助文件，减少把错误的 `.exe` 加入列表。
+
+如果某个软件没有被自动识别，也可以手动添加它所在的目录。
+
+### 按应用设置显卡
+
+每个应用都可以单独设置显卡策略：
+
+- **系统默认**：恢复为 Windows 默认行为；
+- **高性能**：优先使用高性能显卡；
+- **节能**：优先使用集成显卡或低功耗显卡；
+- **指定硬件**：直接选择某一块具体显卡。
+
+设置会保存到当前 Windows 用户的图形偏好中，不需要修改软件本身，也不需要为每个应用单独安装插件。
+
+### 识别实际显卡
+
+GpuRoute 会读取系统中的显卡信息，并区分集成显卡和独立显卡。
+
+在支持的系统上，它会使用 Windows 原生显卡信息获取方式识别显卡型号、厂商和硬件标识，而不是只根据显卡名称进行猜测。
+
+### 查看和管理已有设置
+
+GpuRoute 不仅可以添加新的显卡设置，也可以读取系统中已经存在的应用显卡偏好。
+
+你可以：
+
+- 查看哪些应用已经指定了显卡；
+- 查看应用使用的显卡策略；
+- 查看应用对应的 `.exe` 路径；
+- 打开文件所在位置；
+- 恢复单个应用的系统默认设置；
+- 清理已经失效的设置项。
+
+### 修改前自动备份
+
+在第一次修改显卡设置时，GpuRoute 会尝试备份 Windows 用户显卡偏好注册表。
+
+如果需要恢复或排查问题，可以在项目目录的 `backups` 文件夹中找到备份文件。
+
+### 界面与设置
+
+GpuRoute 提供以下界面设置：
+
+- 简体中文和 English；
+- 浅色、深色或跟随系统主题；
+- 界面缩放；
+- 字体大小和字体；
+- 窗口动画；
+- 硬件加速；
+- 渲染使用的显卡。
+
+## 使用方式
+
+1. 从 GitHub Releases 下载一个 Windows 版本；
+2. 启动 GpuRoute，等待应用列表扫描完成；
+3. 在列表中搜索或找到需要设置的应用；
+4. 在“显卡设置”中选择系统默认、节能、高性能或具体显卡；
+5. 设置会自动保存到 Windows 图形偏好中；
+6. 重新启动目标软件，使新的显卡设置生效。
+
+如果找不到某个应用，可以使用“添加目录”功能，选择该软件的安装目录后重新扫描。
+
+建议设置应用本身的主程序，而不是卸载程序、更新程序或启动器。对于包含多个启动程序的游戏或专业软件，可以通过查看路径和打开文件位置确认当前选择的可执行文件是否正确。
+
+## 发布版本
+
+前往 GitHub **Releases** 下载 Windows 版本：
+
+| 文件 | 说明 |
 | :--- | :--- |
-| `GpuRoute-vX.X.X-win64-portable.zip` | 绿色便携目录版，解压即用。 / Portable folder build; extract and run. |
-| `GpuRoute-vX.X.X-win64.exe` | 绿色单文件版，双击即用。 / Portable single-file executable. |
-| `GpuRoute-vX.X.X-Setup.exe` | 标准安装版，含快捷方式与系统卸载项。 / Installer with shortcuts and an uninstall entry. |
+| `GpuRoute-v1.0.0-win64.exe` | 单文件便携版，下载后可以直接运行 |
+| `GpuRoute-v1.0.0-win64-portable.zip` | 便携目录版，解压后运行 |
+| `GpuRoute-v1.0.0-Setup.exe` | Windows 安装版，支持开始菜单和桌面快捷方式 |
 
-## 许可证 / License
+[下载 GpuRoute v1.0.0](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.0)
 
-[MIT License](LICENSE)。
+## 适用环境
+
+- Windows 10 或 Windows 11；
+- 64 位 Windows 系统；
+- 主要面向拥有两张或更多显卡的电脑；
+- 适用于集成显卡 + 独立显卡的笔记本电脑；
+- 也适用于安装了多块独立显卡的台式电脑。
+
+单显卡电脑也可以运行 GpuRoute，但应用显卡切换的实际意义有限。
+
+## 注意事项
+
+- Windows 只会对之后启动的程序应用新的显卡偏好，已经运行的软件通常需要重新启动；
+- 某些软件会通过启动器或其他子进程启动主程序，需要确认实际运行的 `.exe` 文件；
+- GpuRoute 使用 Windows 用户级图形偏好设置，不会修改应用程序文件；
+- 自动扫描无法保证识别所有软件，如果列表中缺少应用，可以手动添加目录；
+- 修改显卡设置前建议保留自动生成的备份文件。
+
+## 许可证
+
+[MIT License](LICENSE)
