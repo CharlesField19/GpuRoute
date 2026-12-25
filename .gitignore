@@ -26,3 +26,9 @@ backups/
 *.exe
 *.zip
 *.whl
+
+# Rust migration
+/target/
+/.superpowers/
+/artifacts/
+*.pdb

@@ -1,0 +1,36 @@
+# GpuRoute 1.1.0 execution ledger
+
+Approved plan: docs/superpowers/plans/2026-12-25-rust-1.1.0.md
+Baseline: dd1f921 / v1.0.3. Branch: rewrite/1.1.0.
+
+## Isolation
+
+- Native worktree: `C:/Users/hc/.local/share/opencode/worktree/ee93cce76ac2fd72878ea5fa6544627d9668965d/GpuRoute-1.1.0`.
+- Requested sibling entry: `C:/Users/hc/Downloads/GpuRoute-GitHub/GpuRoute-1.1.0` (junction to native worktree).
+- Original checkout remains on main and untouched.
+
+## Environment
+
+- Rust exists in `%USERPROFILE%/.cargo/bin` but is not on the harness PATH. Use explicit paths or process-local PATH only.
+- rustc 1.101.0, x86_64-pc-windows-msvc; Visual Studio Community 2026 MSVC compiler present.
+- Implementation starts with the rendering/size gate; no real preference writes authorized for automated checks.
+
+## Rulings
+
+- Use the native managed worktree plus a sibling junction rather than manually create an untracked worktree.
+- Evaluate actual Windows CPU/WARP rendering before committing to a GPU-only backend. No fake compatibility toggle.
+- Missing Windows 10/clean-machine/multi-GPU resources block merge, not local implementation and testing. Continue every feasible task without inventing results.
+
+## Phase 0 evidence (2026-12-25)
+
+- Reference machine: Windows 11 Pro 10.0.26200 x64; Core i5-12400F; NVIDIA Quadro P1000, driver 32.0.15.8299. Oray indirect display driver is installed. This is not a clean machine or multi-GPU routing test.
+- D3D12 + WARP candidate is a real native EXE: 7,542,784 bytes in the first validated build. CPU mode reports `Microsoft Basic Render Driver / Cpu`, not a hardware adapter with a cosmetic checkbox.
+- 10 hardware and 10 CPU screenshot/worker/exit probes passed. Chinese system msyh.ttc is legible in both screenshots. Font stays on Windows, not redistributed or downloaded.
+- Hardware first UI CPU submission: first observed 593.6 ms, other samples 255.3–262.7 ms. CPU mode 215.8–234.9 ms. Initial 5000-row visible-region CPU submission 0.28–0.87 ms. These are NOT input-to-present benchmarks and do not yet prove the final startup/search requirements.
+- Initial wgpu defaults used 766.8 MiB hardware / 511.8 MiB CPU private commit. Resource allocation hints, limiting D3D12's descriptor heap to 4096 entries, and sharing one read-only memory-mapped CJK font materially reduced this.
+- Latest measured single-backend D3D12: 127.9 MiB private / 102.5 MiB working set hardware, 103.6 MiB private / 88.5 MiB working set CPU. Idle CPU <0.02% of total machine in the 10-second observations. These memory results DO NOT meet the provisional <100 MiB target. File-backed font pages and GPU resources are not hidden in a private-commit claim; report working set separately. GPU allocation metrics still require measurement.
+- glow was actually built and measured (about 159.6 MiB private), Vulkan about 186.6 MiB; neither improves this reference machine. Those experimental backends were removed again rather than unnecessarily distributed.
+- All loaded modules observed were from Windows/driver directories apart from GpuRoute.exe; no Python, Qt, WebView or app-local DLL loaded. This does not establish clean-machine runtime compatibility.
+- Raw local evidence: `artifacts/phase0-dx12/summary.json`, hardware/software `chinese.png`, `artifacts/idle-*.json`. Repro scripts are checked in; artifacts remain ignored. Final probe rebuild/revalidation pending after allocation/font changes.
+
+Ruling: Phase 0's explicit stop conditions are oversize EXE, broken Chinese, and unavailable true software rendering. Those have viable measured solutions. The preliminary memory target is not silently waived: retain it as an unresolved final performance gate, continue the requested implementation, and do not merge while it or platform acceptance is unmet. Cost if wrong: further migration work may require backend tuning/replacement; it never alters the stable release.

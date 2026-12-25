@@ -1,0 +1,33 @@
+[package]
+name = "gpuroute"
+version = "1.1.0"
+edition = "2021"
+rust-version = "1.101"
+description = "Lightweight Windows application GPU preference manager"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
+wgpu = { version = "=24.0.5", default-features = false, features = ["dx12", "wgsl"] }
+serde_json = "1.0"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.58.0", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_System_Com",
+    "Win32_System_Registry", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_Memory",
+    "Win32_System_Diagnostics_ToolHelp", "Win32_Storage_FileSystem",
+    "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"
+] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+strip = "debuginfo"
+
+[[bin]]
+name = "GpuRoute"
+path = "src/main.rs"
