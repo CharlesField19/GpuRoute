@@ -1,0 +1,627 @@
+//! UI-independent transactional state. Native writes are reachable only in explicit LIVE mode.
+use gpuroute::{
+    domain::*,
+    preferences::*,
+    scanner::{ScanError, ScanResult, Tagged},
+    settings::*,
+};
+use std::{collections::BTreeSet, path::PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Preview,
+    ReadOnly,
+    Live,
+}
+impl Mode {
+    pub fn writable(self) -> bool {
+        self != Self::ReadOnly
+    }
+}
+
+pub enum Store {
+    Mock {
+        memory: MemoryStore,
+        fail: bool,
+        denied: BTreeSet<AppIdentity>,
+    },
+    Native(gpuroute::windows::registry::NativePreferenceStore),
+}
+impl Store {
+    pub fn new(mode: Mode) -> Self {
+        use gpuroute::windows::registry::NativePreferenceStore;
+        match mode {
+            Mode::Preview => Self::Mock {
+                memory: MemoryStore::default(),
+                fail: false,
+                denied: BTreeSet::new(),
+            },
+            Mode::ReadOnly => Self::Native(NativePreferenceStore::read_only()),
+            Mode::Live => Self::Native(NativePreferenceStore::live_writable()),
+        }
+    }
+    fn check(&self, t: &AppTarget) -> Result<(), StoreError> {
+        if matches!(self, Self::Mock { fail: true, .. })
+            || matches!(self,Self::Mock{denied,..} if denied.contains(&t.identity()))
+        {
+            Err(StoreError::new("mock I/O", "injected denial"))
+        } else {
+            Ok(())
+        }
+    }
+}
+impl PreferenceStore for Store {
+    fn enumerate(&self) -> Result<Vec<(AppTarget, String)>, StoreError> {
+        match self {
+            Self::Mock { memory, .. } => memory.enumerate(),
+            Self::Native(s) => s.enumerate(),
+        }
+    }
+    fn read(&self, t: &AppTarget) -> Result<Option<String>, StoreError> {
+        match self {
+            Self::Mock { memory, .. } => memory.read(t),
+            Self::Native(s) => s.read(t),
+        }
+    }
+    fn write(&mut self, t: &AppTarget, v: &str) -> Result<(), StoreError> {
+        self.check(t)?;
+        match self {
+            Self::Mock { memory, .. } => memory.write(t, v),
+            Self::Native(s) => s.write(t, v),
+        }
+    }
+    fn delete(&mut self, t: &AppTarget) -> Result<(), StoreError> {
+        self.check(t)?;
+        match self {
+            Self::Mock { memory, .. } => memory.delete(t),
+            Self::Native(s) => s.delete(t),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Filter {
+    All,
+    Assigned,
+    Unassigned,
+}
+
+pub struct Controller {
+    pub mode: Mode,
+    pub apps: Vec<AppEntry>,
+    pub gpus: Vec<GpuAdapter>,
+    pub visible: Vec<usize>,
+    pub selected: BTreeSet<AppIdentity>,
+    pub anchor: Option<AppIdentity>,
+    pub focused: Option<AppIdentity>,
+    pub search: String,
+    pub filter: Filter,
+    pub service: PreferenceService<Store>,
+    pub settings: AppSettings,
+    pub config: Option<ConfigService>,
+    pub config_failure: bool,
+    pub error: Option<String>,
+    pub warnings: Vec<String>,
+    pub job_id: u64,
+    pub busy: bool,
+    pub cancelled: bool,
+    pub closing: bool,
+    pub folders: Vec<PathBuf>,
+    pub filter_ms: f64,
+}
+impl Controller {
+    pub fn new(mode: Mode, settings: AppSettings, config: Option<ConfigService>) -> Self {
+        Self {
+            mode,
+            apps: vec![],
+            gpus: vec![],
+            visible: vec![],
+            selected: BTreeSet::new(),
+            anchor: None,
+            focused: None,
+            search: String::new(),
+            filter: Filter::All,
+            service: PreferenceService::new(Store::new(mode)),
+            settings,
+            config,
+            config_failure: false,
+            error: None,
+            warnings: vec![],
+            job_id: 0,
+            busy: false,
+            cancelled: false,
+            closing: false,
+            folders: vec![],
+            filter_ms: 0.0,
+        }
+    }
+    pub fn refilter(&mut self) {
+        let started = std::time::Instant::now();
+        let query = normalize_search(&self.search);
+        self.visible = self
+            .apps
+            .iter()
+            .enumerate()
+            .filter_map(|(i, a)| {
+                let assigned = a.is_assigned();
+                let filter = match self.filter {
+                    Filter::All => true,
+                    Filter::Assigned => assigned,
+                    Filter::Unassigned => !assigned,
+                };
+                (filter
+                    && (query.is_empty()
+                        || normalize_search(&a.name).contains(&query)
+                        || normalize_search(&a.publisher).contains(&query)
+                        || normalize_search(a.target.storage_name()).contains(&query)))
+                .then_some(i)
+            })
+            .collect();
+        self.filter_ms = started.elapsed().as_secs_f64() * 1000.0;
+    }
+    pub fn begin(&mut self) -> Option<u64> {
+        if self.busy || self.closing {
+            return None;
+        }
+        self.job_id += 1;
+        self.busy = true;
+        self.cancelled = false;
+        self.error = None;
+        self.warnings.clear();
+        Some(self.job_id)
+    }
+    pub fn complete(&mut self, event: Tagged<Result<ScanResult, ScanError>>) {
+        let Some(result) = event.for_job(self.job_id) else {
+            return;
+        };
+        self.busy = false;
+        if self.cancelled || self.closing {
+            return;
+        }
+        match result {
+            Ok(result) => {
+                self.apps = result.apps;
+                self.warnings = result
+                    .warnings
+                    .into_iter()
+                    .map(|w| format!("{}: {}", w.source, w.message))
+                    .collect();
+                if result.omitted_warnings > 0 {
+                    self.warnings.push(format!(
+                        "{} additional warnings omitted",
+                        result.omitted_warnings
+                    ));
+                }
+                let identities: BTreeSet<_> =
+                    self.apps.iter().map(|a| a.target.identity()).collect();
+                self.selected.retain(|key| identities.contains(key));
+                if self
+                    .focused
+                    .as_ref()
+                    .is_some_and(|key| !identities.contains(key))
+                {
+                    self.focused = None;
+                }
+                self.refilter();
+            }
+            Err(ScanError::Cancelled) => {}
+            Err(error) => {
+                self.error = Some(format!("Scan failed / 扫描失败: {error}. F5 retries."))
+            }
+        }
+    }
+    pub fn preview_snapshot(&self) -> Vec<(AppTarget, String)> {
+        self.apps
+            .iter()
+            .filter_map(|app| {
+                self.service
+                    .store
+                    .read(&app.target)
+                    .ok()
+                    .flatten()
+                    .map(|value| (app.target.clone(), value))
+            })
+            .collect()
+    }
+    fn can_write(&mut self) -> bool {
+        if self.busy || self.closing {
+            return false;
+        }
+        if !self.mode.writable() {
+            self.error = Some("Read-only mode rejects writes / 只读模式禁止写入".into());
+            return false;
+        }
+        true
+    }
+    pub fn assign(&mut self, key: &AppIdentity, mode: PreferenceMode) {
+        if !self.can_write() {
+            return;
+        }
+        if let Some(app) = self.apps.iter_mut().find(|a| a.target.identity() == *key) {
+            if let Err(e) = self.service.assign(app, mode) {
+                self.error = Some(e.to_string())
+            }
+        }
+        self.refilter();
+    }
+    pub fn delete(&mut self, key: &AppIdentity) {
+        if !self.can_write() {
+            return;
+        }
+        if let Some(i) = self.apps.iter().position(|a| a.target.identity() == *key) {
+            match self.service.delete_entry(&mut self.apps[i]) {
+                Err(e) => self.error = Some(e.to_string()),
+                Ok(()) => {
+                    if matches!(
+                        self.apps[i].source,
+                        AppSource::GraphicsPreference | AppSource::Store | AppSource::Other(_)
+                    ) {
+                        self.apps.remove(i);
+                        self.selected.remove(key);
+                    }
+                }
+            }
+        }
+        self.refilter();
+    }
+    pub fn cleanup(&mut self, classify: impl FnMut(&AppTarget) -> PathAccess) {
+        if !self.can_write() {
+            return;
+        }
+        // Never feed discovered executables to bulk record cleanup. Only the scanner's
+        // confirmed-missing preference records are candidates, rechecked by the service.
+        let mut candidates = Vec::new();
+        let mut remaining = Vec::new();
+        for app in std::mem::take(&mut self.apps) {
+            if matches!(&app.source,AppSource::Other(s) if s=="已失效") {
+                candidates.push(app)
+            } else {
+                remaining.push(app)
+            }
+        }
+        let report = self.service.cleanup_missing(&mut candidates, classify);
+        remaining.extend(candidates);
+        self.apps = remaining;
+        self.warnings = report
+            .failed
+            .iter()
+            .take(256)
+            .map(|(t, e)| format!("{}: {e}", t.storage_name()))
+            .collect();
+        if !report.failed.is_empty() {
+            self.error = Some(format!(
+                "Cleanup: {} removed, {} failed / 清理部分失败",
+                report.deleted.len(),
+                report.failed.len()
+            ))
+        } else {
+            self.error = None;
+        }
+        let keys: BTreeSet<_> = self.apps.iter().map(|a| a.target.identity()).collect();
+        self.selected.retain(|k| keys.contains(k));
+        self.refilter();
+    }
+    pub fn save_settings(&mut self, candidate: AppSettings) -> bool {
+        let result = if self.config_failure {
+            Err(std::io::Error::other("injected configuration denial"))
+        } else if let Some(config) = &mut self.config {
+            config.save(&candidate)
+        } else {
+            Ok(())
+        };
+        match result {
+            Ok(()) => {
+                self.settings = self
+                    .config
+                    .as_ref()
+                    .map(|config| config.settings().clone())
+                    .unwrap_or(candidate);
+                true
+            }
+            Err(e) => {
+                self.error = Some(format!("Settings unchanged / 设置未更改: {e}"));
+                false
+            }
+        }
+    }
+    pub fn select(&mut self, row: usize, ctrl: bool, shift: bool) {
+        let Some(&index) = self.visible.get(row) else {
+            return;
+        };
+        let key = self.apps[index].target.identity();
+        self.focused = Some(key.clone());
+        if shift {
+            let first = self
+                .anchor
+                .as_ref()
+                .and_then(|a| {
+                    self.visible
+                        .iter()
+                        .position(|&i| self.apps[i].target.identity() == *a)
+                })
+                .unwrap_or(row);
+            if !ctrl {
+                self.selected.clear()
+            }
+            for r in first.min(row)..=first.max(row) {
+                self.selected
+                    .insert(self.apps[self.visible[r]].target.identity());
+            }
+        } else if ctrl {
+            if !self.selected.remove(&key) {
+                self.selected.insert(key.clone());
+            }
+            self.anchor = Some(key)
+        } else {
+            self.selected.clear();
+            self.selected.insert(key.clone());
+            self.anchor = Some(key)
+        }
+    }
+    pub fn navigate(&mut self, delta: isize, shift: bool) -> Option<usize> {
+        if self.visible.is_empty() {
+            return None;
+        }
+        let old = self.focused.as_ref().and_then(|a| {
+            self.visible
+                .iter()
+                .position(|&i| self.apps[i].target.identity() == *a)
+        });
+        let next = old
+            .map(|i| i.saturating_add_signed(delta).min(self.visible.len() - 1))
+            .unwrap_or(0);
+        self.select(next, false, shift);
+        Some(next)
+    }
+    pub fn options(&self) -> Vec<(String, PreferenceMode)> {
+        let mut options = vec![
+            ("系统默认 / System default".into(), PreferenceMode::Default),
+            (
+                "高性能 / High performance".into(),
+                PreferenceMode::HighPerformance,
+            ),
+            ("节能 / Power saving".into(), PreferenceMode::PowerSaving),
+        ];
+        options.extend(
+            self.gpus
+                .iter()
+                .filter(|g| is_full_adapter_id(&g.adapter_id))
+                .map(|g| {
+                    (
+                        g.name.clone(),
+                        PreferenceMode::Specific(g.adapter_id.clone()),
+                    )
+                }),
+        );
+        options
+    }
+    pub fn mode_label(&self, mode: &PreferenceMode, zh: bool) -> String {
+        match mode {
+            PreferenceMode::Default => if zh { "系统默认" } else { "System default" }.into(),
+            PreferenceMode::HighPerformance => {
+                if zh { "高性能" } else { "High performance" }.into()
+            }
+            PreferenceMode::PowerSaving => if zh { "节能" } else { "Power saving" }.into(),
+            PreferenceMode::Specific(id) => self
+                .gpus
+                .iter()
+                .find(|g| g.adapter_id.eq_ignore_ascii_case(id))
+                .map(|g| g.name.clone())
+                .unwrap_or_else(|| {
+                    format!(
+                        "{}: {id}",
+                        if zh {
+                            "不可用显卡"
+                        } else {
+                            "Unavailable GPU"
+                        }
+                    )
+                }),
+        }
+    }
+}
+
+fn normalize_search(value: &str) -> String {
+    value.chars().flat_map(char::to_lowercase).collect()
+}
+
+pub fn demo_rows(count: usize, malformed: bool) -> Vec<AppEntry> {
+    (0..count)
+        .map(|i| {
+            let name = match i % 4 {
+                0 => "星际探索",
+                1 => "视频剪辑工作室",
+                2 => "设计工具",
+                _ => "Application",
+            };
+            let path = if i % 17 == 0 {
+                format!(
+                    r"C:\Preview\{}\应用 {i}\program.exe",
+                    "Long path segment ".repeat(18)
+                )
+            } else {
+                format!(r"C:\Preview\应用 {i}\program.exe")
+            };
+            let mut app = AppEntry::new(format!("{i:05} · {name}"), AppTarget::FilePath(path));
+            app.publisher = "Preview publisher".into();
+            app.version = "1.1.0".into();
+            app.size_mb = (i % 3000) as f64;
+            app.is_running = i % 13 == 0;
+            app.preference = Preference::parse(match i % 5 {
+                1 => "GpuPreference=2;AutoHDR=1;",
+                2 => "GpuPreference=1;",
+                3 if malformed => {
+                    "SpecificAdapter=legacy-missing;GpuPreference=1073741824;Future=preserved;"
+                }
+                3 => {
+                    "SpecificAdapter=10DE&0002&00000002;GpuPreference=1073741824;Future=preserved;"
+                }
+                _ => "",
+            });
+            app
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn controller() -> Controller {
+        let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
+        c.apps = demo_rows(100, true);
+        for a in &c.apps {
+            if !a.preference.raw.is_empty() {
+                c.service.store.write(&a.target, &a.preference.raw).unwrap();
+            }
+        }
+        c.refilter();
+        c
+    }
+    #[test]
+    fn stale_cancel_error_preserve_apps() {
+        let mut c = controller();
+        let old = c.apps.clone();
+        c.begin();
+        c.complete(Tagged {
+            job_id: 0,
+            value: Err(ScanError::Panic),
+        });
+        assert!(c.busy);
+        c.complete(Tagged {
+            job_id: 1,
+            value: Err(ScanError::Panic),
+        });
+        assert_eq!(c.apps, old);
+        assert!(c.error.is_some());
+        c.begin();
+        c.cancelled = true;
+        c.complete(Tagged {
+            job_id: 2,
+            value: Ok(ScanResult {
+                apps: vec![],
+                warnings: vec![],
+                omitted_warnings: 0,
+                duplicates_removed: 0,
+            }),
+        });
+        assert_eq!(c.apps, old);
+    }
+    #[test]
+    fn write_and_setting_failure_rollback() {
+        let mut c = controller();
+        let key = c.apps[1].target.identity();
+        let before = c.apps[1].clone();
+        if let Store::Mock { fail, .. } = &mut c.service.store {
+            *fail = true
+        }
+        c.assign(&key, PreferenceMode::PowerSaving);
+        assert_eq!(c.apps[1], before);
+        c.delete(&key);
+        assert_eq!(c.apps[1], before);
+        let old = c.settings.clone();
+        let mut candidate = old.clone();
+        candidate.theme = "light".into();
+        c.config_failure = true;
+        assert!(!c.save_settings(candidate));
+        assert_eq!(c.settings, old);
+    }
+    #[test]
+    fn filter_selection_unknown_and_no_flag_resurrection() {
+        let mut c = controller();
+        let key = c.apps[1].target.identity();
+        c.selected.insert(key.clone());
+        c.filter = Filter::Assigned;
+        c.refilter();
+        let before = c.visible.len();
+        c.assign(&key, PreferenceMode::Default);
+        assert_eq!(c.visible.len(), before - 1);
+        assert!(c.selected.contains(&key));
+        assert_eq!(c.apps[1].preference.extra_flags["AutoHDR"], "1");
+        c.delete(&key);
+        c.assign(&key, PreferenceMode::PowerSaving);
+        assert!(c.apps[1].preference.extra_flags.is_empty());
+        assert!(c
+            .mode_label(&c.apps[3].preference.mode, false)
+            .contains("Unavailable"));
+    }
+    #[test]
+    fn keyboard_search_and_range_selection() {
+        let mut c = controller();
+        c.search = "设计工具".into();
+        c.refilter();
+        assert_eq!(c.visible.len(), 25);
+        assert_eq!(c.navigate(1, false), Some(0));
+        c.navigate(1, true);
+        assert_eq!(c.selected.len(), 2);
+        c.navigate(1, true);
+        assert_eq!(c.selected.len(), 3);
+        c.select(3, true, false);
+        assert_eq!(c.selected.len(), 4);
+        assert_eq!(c.apps.len(), 100);
+    }
+    #[test]
+    fn readonly_rejects_before_service_and_busy_disables() {
+        let mut c = controller();
+        let before = c.apps.clone();
+        c.mode = Mode::ReadOnly;
+        c.assign(
+            &before[0].target.identity(),
+            PreferenceMode::HighPerformance,
+        );
+        assert_eq!(c.apps, before);
+        c.mode = Mode::Preview;
+        c.busy = true;
+        c.delete(&before[1].target.identity());
+        assert_eq!(c.apps, before);
+    }
+    #[test]
+    fn cleanup_mixed_failures_rechecks_only_confirmed_missing_candidates() {
+        let mut c = controller();
+        let before = c.apps[1].clone();
+        for i in [0, 1, 2] {
+            c.apps[i].source = AppSource::Other("已失效".into());
+        }
+        if let Store::Mock { denied, .. } = &mut c.service.store {
+            denied.insert(before.target.identity());
+        }
+        let mut checked = 0;
+        c.cleanup(|_| {
+            checked += 1;
+            PathAccess::MissingOnAccessibleVolume
+        });
+        assert_eq!(checked, 3);
+        assert_eq!(c.apps.len(), 98);
+        let failed = c
+            .apps
+            .iter()
+            .find(|a| a.target.identity() == before.target.identity())
+            .unwrap();
+        assert_eq!(failed.preference, before.preference);
+        assert_eq!(c.warnings.len(), 1);
+        assert!(c.error.is_some());
+    }
+    #[test]
+    fn successful_settings_keep_apps_selection_and_literal_unknown_objects() {
+        let mut c = controller();
+        let key = c.apps[1].target.identity();
+        c.selected.insert(key.clone());
+        let old = c.apps.clone();
+        let bytes =
+            br#"{"future":{"$serde_json::private::Number":"123"},"n":18446744073709551617}"#;
+        let (mut candidate, _) =
+            AppSettings::from_json(parse_json_preserving_objects(bytes).unwrap());
+        candidate.ui_scale = 125;
+        candidate.font_size = 18;
+        candidate.theme = "light".into();
+        candidate.ui_animation = "off".into();
+        assert!(c.save_settings(candidate));
+        assert_eq!(c.apps, old);
+        assert!(c.selected.contains(&key));
+        assert_eq!(c.settings.ui_scale, 125);
+        assert!(c.settings.unknown_fields["future"].is_object());
+        let roundtrip =
+            parse_json_preserving_objects(&serde_json::to_vec(&c.settings.to_json()).unwrap())
+                .unwrap();
+        assert_eq!(roundtrip["n"].to_string(), "18446744073709551617");
+    }
+}

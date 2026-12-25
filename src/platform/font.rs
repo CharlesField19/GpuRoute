@@ -109,6 +109,109 @@ pub fn system_cjk() -> Result<(&'static [u8], &'static Path), &'static str> {
     .map_err(String::as_str)
 }
 
+#[derive(Clone, Debug)]
+pub struct FontChoice {
+    pub family: String,
+    pub path: PathBuf,
+    pub index: u32,
+    pub mono: bool,
+}
+
+/// Enumerate actual font faces, including TTC indices, without retaining their bytes.
+/// Used to resolve selected startup faces and to populate the settings selector;
+/// unrelated font bytes are mapped temporarily, then released, never retained.
+pub fn installed_fonts() -> Vec<FontChoice> {
+    let mut directories = vec![std::env::var_os("WINDIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+        .join("Fonts")];
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        directories.push(PathBuf::from(local).join("Microsoft/Windows/Fonts"));
+    }
+    let mut choices = std::collections::BTreeMap::new();
+    for directory in directories {
+        let Ok(files) = std::fs::read_dir(directory) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let path = file.path();
+            if !path.extension().is_some_and(|e| {
+                ["ttf", "ttc", "otf"]
+                    .iter()
+                    .any(|x| e.eq_ignore_ascii_case(x))
+            }) {
+                continue;
+            }
+            let Ok(mapping) = FontMapping::open(&path) else {
+                continue;
+            };
+            let bytes = mapping.bytes();
+            for index in 0..ttf_parser::fonts_in_collection(bytes).unwrap_or(1).min(64) {
+                let Ok(face) = ttf_parser::Face::parse(bytes, index) else {
+                    continue;
+                };
+                let names = face.names();
+                let family = names
+                    .into_iter()
+                    .filter(|n| n.name_id == ttf_parser::name_id::FAMILY)
+                    .find_map(|n| n.to_string());
+                let Some(family) = family else { continue };
+                let regular = face.is_regular();
+                let choice = FontChoice {
+                    family: family.clone(),
+                    path: path.clone(),
+                    index,
+                    mono: face.is_monospaced(),
+                };
+                if regular || !choices.contains_key(&family) {
+                    choices.insert(family, choice);
+                }
+            }
+        }
+    }
+    choices.into_values().collect()
+}
+
+/// At most two selected mappings per process. Changes explicitly require restart;
+/// this cannot leak a new static mapping on each settings edit. FontData's static
+/// borrow is backed by these owned, immutable process-lifetime mappings.
+type SelectedFontData = Result<Vec<(FontChoice, &'static [u8])>, String>;
+pub fn selected_fonts(ui: &str, mono: &str) -> &'static SelectedFontData {
+    static SELECTED: OnceLock<Result<Vec<(FontChoice, FontMapping)>, String>> = OnceLock::new();
+    static DATA: OnceLock<SelectedFontData> = OnceLock::new();
+    DATA.get_or_init(|| {
+        let mappings = SELECTED.get_or_init(|| {
+            let installed = installed_fonts();
+            [ui, mono]
+                .iter()
+                .enumerate()
+                .map(|(index, name)| {
+                    let fallback = if index == 0 { "Segoe UI" } else { "Consolas" };
+                    let choice = installed
+                        .iter()
+                        .find(|f| f.family.eq_ignore_ascii_case(name))
+                        .or_else(|| {
+                            installed
+                                .iter()
+                                .find(|f| f.family.eq_ignore_ascii_case(fallback))
+                        })
+                        .ok_or_else(|| format!("Installed font unavailable: {name}"))?
+                        .clone();
+                    let mapping = FontMapping::open(&choice.path)?;
+                    Ok((choice, mapping))
+                })
+                .collect()
+        });
+        match mappings {
+            Ok(fonts) => Ok(fonts
+                .iter()
+                .map(|(choice, mapping)| (choice.clone(), mapping.bytes()))
+                .collect()),
+            Err(error) => Err(error.clone()),
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +250,28 @@ mod tests {
         std::fs::write(&path, []).unwrap();
         assert!(FontMapping::open(&path).is_err());
         std::fs::remove_file(path).unwrap();
+    }
+    #[test]
+    fn installed_selection_uses_real_faces_and_is_process_bounded() {
+        let installed = installed_fonts();
+        assert!(!installed.is_empty());
+        let ui = &installed[0];
+        let mono = installed
+            .iter()
+            .find(|f| f.mono)
+            .expect("Windows mono face");
+        let fonts = selected_fonts(&ui.family, &mono.family).as_ref().unwrap();
+        assert_eq!(fonts.len(), 2);
+        assert_eq!(fonts[0].0.family, ui.family);
+        assert_eq!(fonts[1].0.family, mono.family);
+        for (choice, bytes) in fonts {
+            let face = ttf_parser::Face::parse(bytes, choice.index).unwrap();
+            assert_eq!(face.is_monospaced(), choice.mono);
+        }
+        let later = selected_fonts("a new runtime request", "another request")
+            .as_ref()
+            .unwrap();
+        assert!(std::ptr::eq(fonts, later));
+        assert_eq!(later.len(), 2);
     }
 }
