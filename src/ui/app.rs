@@ -1391,6 +1391,7 @@ impl Application {
                 ),
                 |ui| {
                     egui::ComboBox::from_id_salt("hardware-accel")
+                        .truncate()
                         .selected_text(text(
                             zh,
                             if candidate.hardware_accel {
@@ -1428,7 +1429,8 @@ impl Application {
                     "Restart required; unavailable devices are not silently replaced",
                 ),
                 |ui| {
-                    egui::ComboBox::from_id_salt("renderer")
+                    let _renderer_combo=egui::ComboBox::from_id_salt("renderer")
+                     .truncate()
                      .selected_text(if candidate.render_gpu=="auto"{text(zh,"自动","Auto")}else{
                          self.renderer_gpus.iter().flatten()
                              .find(|gpu|gpu.adapter_id.eq_ignore_ascii_case(&candidate.render_gpu))
@@ -1467,7 +1469,11 @@ impl Application {
                         }
                     })
                     .response
-                    .on_hover_text(text(zh, "重复硬件 ID 只在唯一连接桌面时可选择；不会静默换卡。", "Duplicate hardware IDs require one desktop-attached adapter; never silently selects another GPU."));
+                     .on_hover_text(text(zh, "重复硬件 ID 只在唯一连接桌面时可选择；不会静默换卡。", "Duplicate hardware IDs require one desktop-attached adapter; never silently selects another GPU."));
+                    #[cfg(test)]
+                    ctx.data_mut(|d| {
+                        d.insert_temp(egui::Id::new("renderer-control"), _renderer_combo.rect)
+                    });
                 },
             );
         });
@@ -1928,6 +1934,7 @@ impl Application {
 
 fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) {
     egui::ComboBox::from_id_salt(id)
+        .truncate()
         .selected_text(
             choices
                 .iter()
@@ -2640,6 +2647,49 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn portrait_saved_renderer_name_cannot_expand_narrow_settings() {
+        for width in [240.0, 360.0, 504.0] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            let gpu = GpuAdapter {
+                name: "A very long saved graphics adapter name that must never expand the settings control".into(),
+                adapter_id: "VEN_1234&DEV_5678".into(),
+                vendor: "Test".into(),
+                role: "discrete".into(),
+                vram_mb: 4096,
+                driver_version: String::new(),
+                pnp_device_id: String::new(),
+            };
+            app.c.settings.render_gpu = gpu.adapter_id.clone();
+            app.renderer_gpus = Some(vec![gpu]);
+            app.settings_page = true;
+            for _ in 0..3 {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, 1200.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                );
+            }
+            let rect = ctx
+                .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("renderer-control")))
+                .unwrap();
+            assert!(
+                rect.left() >= 0.0 && rect.right() <= width,
+                "{width}: {rect:?}"
+            );
+            assert!(
+                app.c.error.is_none(),
+                "initial saved renderer must not trigger a settings write"
+            );
         }
     }
 
