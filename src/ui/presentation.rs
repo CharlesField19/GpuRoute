@@ -1,4 +1,4 @@
-//! The original v1.0.3 palette and small, allocation-free line icons.
+//! Restrained desktop surfaces and small, allocation-free line icons.
 use eframe::egui::{self, Color32, Stroke};
 
 #[derive(Clone, Copy)]
@@ -42,7 +42,7 @@ impl Palette {
                 status: Color32::from_rgb(26, 26, 26),
                 text: Color32::from_rgb(236, 236, 236),
                 secondary: Color32::from_rgb(160, 160, 160),
-                muted: Color32::from_rgb(110, 110, 110),
+                muted: Color32::from_rgb(136, 136, 136),
                 border: Color32::from_rgb(49, 49, 49),
                 selection: Color32::from_rgb(41, 49, 51),
             }
@@ -68,7 +68,7 @@ pub fn style(style: &mut egui::Style) {
         widget.weak_bg_fill = p.elevated;
         widget.bg_stroke = Stroke::new(1.0_f32, p.border);
         widget.fg_stroke = Stroke::new(1.0_f32, p.secondary);
-        widget.corner_radius = 6.into();
+        widget.corner_radius = 8.into();
     }
     v.widgets.hovered.bg_fill = if v.dark_mode {
         Color32::from_gray(40)
@@ -78,11 +78,11 @@ pub fn style(style: &mut egui::Style) {
     v.widgets.hovered.weak_bg_fill = v.widgets.hovered.bg_fill;
     v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.muted);
     v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.text);
-    v.widgets.hovered.corner_radius = 6.into();
+    v.widgets.hovered.corner_radius = 8.into();
     v.widgets.active = v.widgets.hovered;
     v.widgets.active.bg_stroke = Stroke::new(1.0_f32, CYAN);
     v.window_stroke = Stroke::new(1.0_f32, p.border);
-    v.window_corner_radius = 8.into();
+    v.window_corner_radius = 10.into();
     style.spacing.item_spacing = egui::vec2(8.0, 6.0);
     style.spacing.button_padding = egui::vec2(10.0, 5.0);
     style.spacing.interact_size.y = 28.0;
@@ -141,8 +141,10 @@ pub fn setting_row(
                     ui.set_clip_rect(ui.clip_rect().intersect(left));
                     ui.add(egui::Label::new(title).truncate());
                     ui.add(
-                        egui::Label::new(egui::RichText::new(description).small().color(p.muted))
-                            .truncate(),
+                        egui::Label::new(
+                            egui::RichText::new(description).small().color(p.secondary),
+                        )
+                        .truncate(),
                     );
                 },
             );

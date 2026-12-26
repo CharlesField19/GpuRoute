@@ -10,6 +10,36 @@ use std::{
     path::PathBuf,
 };
 
+/// Specific routing is useful only with multiple distinct, addressable physical GPUs.
+/// Do not normalize existing saved preferences when choices become unavailable.
+pub fn specific_gpus(gpus: &[GpuAdapter]) -> Vec<&GpuAdapter> {
+    let mut seen = BTreeSet::new();
+    let choices: Vec<_> = gpus
+        .iter()
+        .filter(|gpu| {
+            let name = gpu.name.to_ascii_lowercase();
+            is_full_adapter_id(&gpu.adapter_id)
+                && !["software", "virtual", "remote"].contains(&gpu.role.as_str())
+                && ![
+                    "basic display",
+                    "basic render",
+                    "indirect",
+                    "virtual",
+                    "software",
+                    "remote display",
+                ]
+                .iter()
+                .any(|kind| name.contains(kind))
+                && seen.insert(gpu.adapter_id.to_ascii_uppercase())
+        })
+        .collect();
+    if choices.len() > 1 {
+        choices
+    } else {
+        Vec::new()
+    }
+}
+
 #[derive(Clone)]
 pub enum BatchAction {
     Assign(PreferenceMode),
@@ -495,23 +525,18 @@ impl Controller {
     pub fn options(&self) -> Vec<(String, PreferenceMode)> {
         let mut options = vec![
             ("系统默认 / System default".into(), PreferenceMode::Default),
+            ("节能 / Power saving".into(), PreferenceMode::PowerSaving),
             (
                 "高性能 / High performance".into(),
                 PreferenceMode::HighPerformance,
             ),
-            ("节能 / Power saving".into(), PreferenceMode::PowerSaving),
         ];
-        options.extend(
-            self.gpus
-                .iter()
-                .filter(|g| is_full_adapter_id(&g.adapter_id))
-                .map(|g| {
-                    (
-                        g.name.clone(),
-                        PreferenceMode::Specific(g.adapter_id.clone()),
-                    )
-                }),
-        );
+        options.extend(specific_gpus(&self.gpus).into_iter().map(|g| {
+            (
+                g.name.clone(),
+                PreferenceMode::Specific(g.adapter_id.clone()),
+            )
+        }));
         options
     }
     pub fn mode_label(&self, mode: &PreferenceMode, zh: bool) -> String {
@@ -585,6 +610,79 @@ pub fn demo_rows(count: usize, malformed: bool) -> Vec<AppEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn gpu(id: &str, role: &str) -> GpuAdapter {
+        GpuAdapter {
+            name: format!("GPU {id}"),
+            adapter_id: id.into(),
+            vendor: "Test".into(),
+            role: role.into(),
+            vram_mb: 4096,
+            driver_version: String::new(),
+            pnp_device_id: String::new(),
+        }
+    }
+    #[test]
+    fn refinement_single_gpu_offers_only_three_modes_without_rewriting_history() {
+        let mut c = controller();
+        let before = c.apps.clone();
+        assert!(before
+            .iter()
+            .any(|app| matches!(app.preference.mode, PreferenceMode::Specific(_))));
+        for gpus in [
+            vec![],
+            vec![gpu("10DE&0002&00000002", "discrete")],
+            vec![
+                gpu("10DE&0002&00000002", "discrete"),
+                gpu("10de&0002&00000002", "discrete"),
+            ],
+            vec![
+                gpu("10DE&0002&00000002", "discrete"),
+                gpu("1414&008C&00000000", "software"),
+            ],
+            vec![
+                gpu("10DE&0002&00000002", "discrete"),
+                gpu("8086&1234", "integrated"),
+            ],
+        ] {
+            c.gpus = gpus;
+            let modes: Vec<_> = c.options().into_iter().map(|(_, mode)| mode).collect();
+            assert_eq!(
+                modes,
+                vec![
+                    PreferenceMode::Default,
+                    PreferenceMode::PowerSaving,
+                    PreferenceMode::HighPerformance
+                ]
+            );
+            assert_eq!(
+                c.apps, before,
+                "drawing choices must not normalize saved preferences"
+            );
+        }
+        c.gpus = vec![
+            gpu("10DE&0002&00000002", "discrete"),
+            gpu("8086&0001&00000001", "integrated"),
+        ];
+        assert_eq!(c.options().len(), 5);
+    }
+    #[test]
+    fn refinement_software_names_and_duplicate_ids_cannot_enable_specific_routing() {
+        let hardware = gpu("10DE&0002&00000002", "discrete");
+        for name in [
+            "Microsoft Basic Render Driver",
+            "Virtual Adapter",
+            "Indirect Display",
+            "Remote Display Adapter",
+            "Software Renderer",
+        ] {
+            let mut software = gpu("1414&008C&00000000", "unknown");
+            software.name = name.into();
+            assert!(specific_gpus(&[hardware.clone(), software]).is_empty());
+        }
+        let second = gpu("8086&0001&00000001", "integrated");
+        let gpus = [hardware.clone(), hardware, second];
+        assert_eq!(specific_gpus(&gpus).len(), 2);
+    }
     fn controller() -> Controller {
         let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
         c.apps = demo_rows(100, true);
