@@ -1,0 +1,284 @@
+//! The original v1.0.3 palette and small, allocation-free line icons.
+use eframe::egui::{self, Color32, Stroke};
+
+#[derive(Clone, Copy)]
+pub struct Palette {
+    pub canvas: Color32,
+    pub surface: Color32,
+    pub elevated: Color32,
+    pub header: Color32,
+    pub status: Color32,
+    pub text: Color32,
+    pub secondary: Color32,
+    pub muted: Color32,
+    pub border: Color32,
+    pub selection: Color32,
+}
+pub const CYAN: Color32 = Color32::from_rgb(111, 184, 201);
+pub const AMBER: Color32 = Color32::from_rgb(207, 164, 106);
+pub const GREEN: Color32 = Color32::from_rgb(110, 192, 158);
+pub const PURPLE: Color32 = Color32::from_rgb(155, 134, 201);
+impl Palette {
+    pub fn for_theme(light: bool) -> Self {
+        if light {
+            Self {
+                canvas: Color32::from_rgb(244, 245, 247),
+                surface: Color32::WHITE,
+                elevated: Color32::from_rgb(234, 236, 239),
+                header: Color32::from_rgb(248, 249, 251),
+                status: Color32::from_rgb(236, 238, 242),
+                text: Color32::from_rgb(26, 29, 33),
+                secondary: Color32::from_rgb(85, 91, 101),
+                muted: Color32::from_rgb(125, 132, 144),
+                border: Color32::from_rgb(222, 224, 227),
+                selection: Color32::from_rgb(229, 240, 243),
+            }
+        } else {
+            Self {
+                canvas: Color32::from_rgb(24, 24, 24),
+                surface: Color32::from_rgb(31, 31, 31),
+                elevated: Color32::from_rgb(36, 36, 36),
+                header: Color32::from_rgb(28, 28, 28),
+                status: Color32::from_rgb(26, 26, 26),
+                text: Color32::from_rgb(236, 236, 236),
+                secondary: Color32::from_rgb(160, 160, 160),
+                muted: Color32::from_rgb(110, 110, 110),
+                border: Color32::from_rgb(49, 49, 49),
+                selection: Color32::from_rgb(41, 49, 51),
+            }
+        }
+    }
+    pub fn from_ui(ui: &egui::Ui) -> Self {
+        Self::for_theme(!ui.visuals().dark_mode)
+    }
+}
+
+pub fn style(style: &mut egui::Style) {
+    let p = Palette::for_theme(!style.visuals.dark_mode);
+    let v = &mut style.visuals;
+    v.override_text_color = Some(p.text);
+    v.panel_fill = p.canvas;
+    v.window_fill = p.surface;
+    v.extreme_bg_color = p.surface;
+    v.faint_bg_color = p.surface;
+    v.selection.bg_fill = p.selection;
+    v.selection.stroke = Stroke::new(1.0_f32, p.text);
+    for widget in [&mut v.widgets.noninteractive, &mut v.widgets.inactive] {
+        widget.bg_fill = p.elevated;
+        widget.weak_bg_fill = p.elevated;
+        widget.bg_stroke = Stroke::new(1.0_f32, p.border);
+        widget.fg_stroke = Stroke::new(1.0_f32, p.secondary);
+        widget.corner_radius = 6.into();
+    }
+    v.widgets.hovered.bg_fill = if v.dark_mode {
+        Color32::from_gray(40)
+    } else {
+        p.elevated
+    };
+    v.widgets.hovered.weak_bg_fill = v.widgets.hovered.bg_fill;
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.muted);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.text);
+    v.widgets.hovered.corner_radius = 6.into();
+    v.widgets.active = v.widgets.hovered;
+    v.widgets.active.bg_stroke = Stroke::new(1.0_f32, CYAN);
+    v.window_stroke = Stroke::new(1.0_f32, p.border);
+    v.window_corner_radius = 8.into();
+    style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+    style.spacing.button_padding = egui::vec2(10.0, 5.0);
+    style.spacing.interact_size.y = 28.0;
+}
+
+pub fn section(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
+    let p = Palette::from_ui(ui);
+    egui::Frame::NONE
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0_f32, p.border))
+        .corner_radius(12)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            contents(ui);
+        });
+}
+
+pub fn setting_row(
+    ui: &mut egui::Ui,
+    title: &str,
+    description: &str,
+    control: impl FnOnce(&mut egui::Ui),
+) {
+    let p = Palette::from_ui(ui);
+    egui::Frame::NONE
+        .inner_margin(egui::Margin::symmetric(16, 10))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let width = ui.available_width();
+                let controls = (width * 0.45).clamp(180.0, 280.0);
+                ui.allocate_ui_with_layout(
+                    egui::vec2((width - controls - 14.0).max(80.0), 42.0),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |ui| {
+                        ui.label(title);
+                        ui.label(egui::RichText::new(description).small().color(p.muted));
+                    },
+                );
+                ui.allocate_ui_with_layout(
+                    egui::vec2(controls, 42.0),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    control,
+                );
+            });
+        });
+    ui.painter().line_segment(
+        [ui.min_rect().left_bottom(), ui.min_rect().right_bottom()],
+        Stroke::new(0.5_f32, p.border),
+    );
+}
+
+#[derive(Clone, Copy)]
+pub enum Icon {
+    Logo,
+    Search,
+    Refresh,
+    Folder,
+    External,
+    Settings,
+    Minimize,
+    Maximize,
+    Close,
+    App,
+}
+impl Icon {
+    pub fn paint(self, painter: &egui::Painter, rect: egui::Rect, color: Color32) {
+        let r = egui::Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0));
+        let point = |x: f32, y: f32| {
+            egui::pos2(
+                r.left() + x * r.width() / 24.0,
+                r.top() + y * r.height() / 24.0,
+            )
+        };
+        let stroke = Stroke::new(1.15_f32, color);
+        let line = |a: [f32; 2], b: [f32; 2]| {
+            painter.line_segment([point(a[0], a[1]), point(b[0], b[1])], stroke);
+        };
+        let box_path = |x, y, w, h| {
+            let points = vec![
+                point(x, y),
+                point(x + w, y),
+                point(x + w, y + h),
+                point(x, y + h),
+            ];
+            painter.add(egui::Shape::closed_line(points, stroke));
+        };
+        match self {
+            Self::Logo | Self::App => {
+                box_path(3.0, 5.0, 18.0, 14.0);
+                line([7.0, 10.0], [17.0, 10.0]);
+                line([7.0, 14.0], [13.0, 14.0]);
+            }
+            Self::Search => {
+                painter.circle_stroke(point(10.0, 10.0), 4.0, stroke);
+                line([15.0, 15.0], [21.0, 21.0]);
+            }
+            Self::Refresh => {
+                let points = (0..=18)
+                    .map(|i| {
+                        let a = 0.3 + i as f32 * 0.29;
+                        point(12.0 + 8.0 * a.cos(), 12.0 + 8.0 * a.sin())
+                    })
+                    .collect();
+                painter.add(egui::Shape::line(points, stroke));
+                line([20.0, 4.0], [20.0, 9.0]);
+                line([20.0, 9.0], [15.0, 9.0]);
+            }
+            Self::Folder => {
+                painter.add(egui::Shape::closed_line(
+                    vec![
+                        point(3.0, 6.0),
+                        point(9.0, 6.0),
+                        point(11.0, 8.0),
+                        point(21.0, 8.0),
+                        point(21.0, 19.0),
+                        point(3.0, 19.0),
+                    ],
+                    stroke,
+                ));
+            }
+            Self::External => {
+                line([13.0, 4.0], [20.0, 4.0]);
+                line([20.0, 4.0], [20.0, 11.0]);
+                line([10.0, 14.0], [20.0, 4.0]);
+                painter.add(egui::Shape::line(
+                    vec![
+                        point(9.0, 5.0),
+                        point(4.0, 5.0),
+                        point(4.0, 20.0),
+                        point(19.0, 20.0),
+                        point(19.0, 15.0),
+                    ],
+                    stroke,
+                ));
+            }
+            Self::Settings => {
+                painter.circle_stroke(point(12.0, 12.0), 3.5, stroke);
+                for i in 0..8 {
+                    let a = i as f32 * std::f32::consts::TAU / 8.0;
+                    line(
+                        [12.0 + 7.0 * a.cos(), 12.0 + 7.0 * a.sin()],
+                        [12.0 + 10.0 * a.cos(), 12.0 + 10.0 * a.sin()],
+                    );
+                }
+            }
+            Self::Minimize => line([6.0, 12.0], [18.0, 12.0]),
+            Self::Maximize => box_path(6.0, 6.0, 12.0, 12.0),
+            Self::Close => {
+                line([6.0, 6.0], [18.0, 18.0]);
+                line([18.0, 6.0], [6.0, 18.0]);
+            }
+        }
+    }
+    pub fn button(self, ui: &mut egui::Ui, label: &str) -> egui::Response {
+        let response = ui.add_sized([32.0, 28.0], egui::Button::new(""));
+        self.paint(
+            ui.painter(),
+            response.rect,
+            if ui.is_enabled() {
+                Palette::from_ui(ui).secondary
+            } else {
+                Palette::from_ui(ui).muted
+            },
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
+        });
+        response.on_hover_text(label)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn restoration_palette_is_the_original_not_default_egui() {
+        assert_eq!(
+            Palette::for_theme(false).canvas,
+            Color32::from_rgb(24, 24, 24)
+        );
+        assert_eq!(
+            Palette::for_theme(true).canvas,
+            Color32::from_rgb(244, 245, 247)
+        );
+        assert_eq!(
+            Palette::for_theme(false).text,
+            Color32::from_rgb(236, 236, 236)
+        );
+        assert_eq!(
+            [CYAN, AMBER, GREEN, PURPLE],
+            [
+                Color32::from_rgb(111, 184, 201),
+                Color32::from_rgb(207, 164, 106),
+                Color32::from_rgb(110, 192, 158),
+                Color32::from_rgb(155, 134, 201)
+            ]
+        );
+    }
+}

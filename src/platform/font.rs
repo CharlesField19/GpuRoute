@@ -129,6 +129,7 @@ pub fn installed_fonts() -> Vec<FontChoice> {
         directories.push(PathBuf::from(local).join("Microsoft/Windows/Fonts"));
     }
     let mut choices = std::collections::BTreeMap::new();
+    let mut ranks = std::collections::BTreeMap::new();
     for directory in directories {
         let Ok(files) = std::fs::read_dir(directory) else {
             continue;
@@ -156,14 +157,21 @@ pub fn installed_fonts() -> Vec<FontChoice> {
                     .filter(|n| n.name_id == ttf_parser::name_id::FAMILY)
                     .find_map(|n| n.to_string());
                 let Some(family) = family else { continue };
-                let regular = face.is_regular();
+                // Some Windows faces advertise REGULAR together with BOLD.
+                // A family label alone must not let directory order pick 700.
+                let rank = (
+                    face.is_italic(),
+                    face.weight().to_number().abs_diff(400),
+                    !face.is_regular(),
+                );
                 let choice = FontChoice {
                     family: family.clone(),
                     path: path.clone(),
                     index,
                     mono: face.is_monospaced(),
                 };
-                if regular || !choices.contains_key(&family) {
+                if ranks.get(&family).is_none_or(|previous| rank < *previous) {
+                    ranks.insert(family.clone(), rank);
                     choices.insert(family, choice);
                 }
             }
@@ -273,5 +281,22 @@ mod tests {
             .unwrap();
         assert!(std::ptr::eq(fonts, later));
         assert_eq!(later.len(), 2);
+    }
+    #[test]
+    fn restoration_default_ui_family_prefers_normal_weight() {
+        let fonts = installed_fonts();
+        let selected = fonts
+            .iter()
+            .find(|f| f.family.eq_ignore_ascii_case("Segoe UI"))
+            .expect("Windows baseline Segoe UI family");
+        let mapping = FontMapping::open(&selected.path).unwrap();
+        let face = ttf_parser::Face::parse(mapping.bytes(), selected.index).unwrap();
+        assert_eq!(
+            face.weight().to_number(),
+            400,
+            "default UI face should not become a heavy face: {}",
+            selected.path.display()
+        );
+        assert!(!face.is_italic());
     }
 }

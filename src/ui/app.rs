@@ -2,6 +2,7 @@ use super::{
     controller::*,
     icons::Icons,
     jobs::{JobCompletion, ScanRequest, UiJob},
+    presentation::{self, Icon, Palette, AMBER, CYAN, GREEN, PURPLE},
     startup::Options,
 };
 use crate::platform::font;
@@ -378,83 +379,214 @@ impl Application {
             && self.context.is_none()
             && !self.confirm_cleanup
             && self.confirm_delete.is_none();
-        egui::TopBottomPanel::top("header").show(ctx, |ui| {
-            if self.background_blocked() {
-                ui.disable();
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                ui.heading("GpuRoute");
-                ui.label(
-                    RichText::new("1.1.0 PREVIEW")
-                        .small()
-                        .color(Color32::from_rgb(50, 165, 190)),
+        egui::TopBottomPanel::top("titlebar")
+            .exact_height(48.0)
+            .frame(
+                egui::Frame::NONE.fill(Palette::for_theme(!ctx.style().visuals.dark_mode).canvas),
+            )
+            .show(ctx, |ui| {
+                if self.background_blocked() {
+                    ui.disable();
+                }
+                let p = Palette::from_ui(ui);
+                let (bar, _) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 48.0),
+                    egui::Sense::hover(),
                 );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui
-                        .selectable_label(self.settings_page, text(zh, "设置", "Settings"))
-                        .clicked()
-                    {
-                        self.settings_page = !self.settings_page
+                let search_w = 330.0_f32.min((bar.width() - 280.0).max(100.0));
+                let search_rect = egui::Rect::from_center_size(
+                    egui::pos2(bar.center().x, bar.top() + 23.0),
+                    egui::vec2(search_w, 28.0),
+                );
+                Icon::Logo.paint(
+                    ui.painter(),
+                    egui::Rect::from_min_size(
+                        bar.min + egui::vec2(8.0, 14.0),
+                        egui::vec2(18.0, 18.0),
+                    ),
+                    CYAN,
+                );
+                ui.painter().text(
+                    bar.min + egui::vec2(34.0, 23.0),
+                    egui::Align2::LEFT_CENTER,
+                    "GpuRoute",
+                    egui::FontId::proportional(self.c.settings.font_size as f32),
+                    p.text,
+                );
+                for (i, icon, label) in [
+                    (0, Icon::Close, text(zh, "关闭", "Close")),
+                    (
+                        1,
+                        Icon::Maximize,
+                        text(zh, "最大化 / 还原", "Maximize / restore"),
+                    ),
+                    (2, Icon::Minimize, text(zh, "最小化", "Minimize")),
+                ] {
+                    let rect = egui::Rect::from_min_size(
+                        egui::pos2(bar.right() - 40.0 - i as f32 * 36.0, bar.top() + 9.0),
+                        egui::vec2(32.0, 28.0),
+                    );
+                    let response = ui.put(rect, egui::Button::new("").frame(false));
+                    icon.paint(
+                        ui.painter(),
+                        rect,
+                        if i == 0 && response.hovered() {
+                            Color32::LIGHT_RED
+                        } else {
+                            p.secondary
+                        },
+                    );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), &label)
+                    });
+                    let activate = response.clicked()
+                        || (i == 0
+                            && response.is_pointer_button_down_on()
+                            && ui.input(|i| i.pointer.primary_down()));
+                    response.on_hover_text(label);
+                    if activate {
+                        match i {
+                            0 => self.request_close(),
+                            1 => ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(
+                                !ctx.input(|i| i.viewport().maximized.unwrap_or(false)),
+                            )),
+                            _ => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+                        }
                     }
-                    if ui
-                        .selectable_label(!self.settings_page, text(zh, "应用", "Apps"))
-                        .clicked()
-                    {
-                        self.settings_page = false
+                }
+                // Drag only title-bar blank regions, never the input or window buttons.
+                for (id, left, right) in [
+                    ("left", bar.left(), search_rect.left() - 8.0),
+                    ("right", search_rect.right() + 8.0, bar.right() - 116.0),
+                ] {
+                    if right > left {
+                        let r = egui::Rect::from_min_max(
+                            egui::pos2(left, bar.top()),
+                            egui::pos2(right, bar.top() + 46.0),
+                        );
+                        let response = ui.interact(
+                            r,
+                            egui::Id::new(("title-drag", id)),
+                            egui::Sense::click_and_drag(),
+                        );
+                        if response.drag_started() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        }
+                        if response.double_clicked() {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(
+                                !ctx.input(|i| i.viewport().maximized.unwrap_or(false)),
+                            ));
+                        }
                     }
+                }
+                let search = ui
+                    .add_enabled_ui(search_enabled && !self.settings_page, |ui| {
+                        ui.put(
+                            search_rect,
+                            egui::TextEdit::singleline(&mut self.c.search)
+                                .desired_width(f32::INFINITY)
+                                .id_salt("search")
+                                .margin(egui::vec2(28.0, 5.0))
+                                .font(egui::FontId::proportional(
+                                    (self.c.settings.font_size as f32 - 1.5).max(10.0),
+                                ))
+                                .hint_text(text(zh, "搜索应用、路径", "Search apps or paths")),
+                        )
+                    })
+                    .inner;
+                Icon::Search.paint(
+                    ui.painter(),
+                    egui::Rect::from_min_size(
+                        search_rect.min + egui::vec2(7.0, 6.0),
+                        egui::vec2(16.0, 16.0),
+                    ),
+                    p.muted,
+                );
+                #[cfg(test)]
+                ctx.data_mut(|d| {
+                    d.insert_temp(
+                        egui::Id::new("legacy-search"),
+                        search.rect.expand2(egui::vec2(28.0, 5.0)),
+                    )
                 });
+                if search_enabled && self.search_focus {
+                    search.request_focus();
+                    self.search_focus = false;
+                    self.table_focus = false;
+                }
+                if search.has_focus() {
+                    self.table_focus = false;
+                    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown))
+                    {
+                        search.surrender_focus();
+                        self.table_focus = true;
+                        self.scroll_to = self.c.navigate(1, false);
+                    }
+                }
+                if search_enabled && search.changed() && self.last_search_text != self.c.search {
+                    self.c.refilter();
+                    self.last_search_text = self.c.search.clone();
+                }
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(bar.left(), bar.bottom() - 1.0),
+                        egui::pos2(bar.right(), bar.bottom() - 1.0),
+                    ],
+                    egui::Stroke::new(1.0_f32, p.border),
+                );
             });
-            let banner = match self.c.mode {
-                Mode::Preview => text(
-                    zh,
-                    "DEMO / MOCK · 内存演示，不改真实偏好",
-                    "DEMO / MOCK · In-memory preferences; no production writes",
-                ),
-                Mode::ReadOnly => text(
-                    zh,
-                    "REAL READ-ONLY · 真实只读，禁止写入",
-                    "REAL READ-ONLY · Native scan; all preference writes disabled",
-                ),
-                Mode::Live => text(
-                    zh,
-                    "LIVE · 将写入真实 Windows 图形偏好",
-                    "LIVE · Actions write real Windows GPU preferences",
-                ),
-            };
-            ui.colored_label(
-                if self.c.mode == Mode::Live {
-                    Color32::LIGHT_RED
-                } else {
-                    Color32::from_rgb(60, 170, 170)
-                },
-                banner,
-            );
-            if !self.settings_page {
-                ui.add_space(6.0);
-                let counts = [
-                    self.c.apps.len(),
-                    self.c
-                        .apps
-                        .iter()
-                        .filter(|a| a.preference.mode == PreferenceMode::HighPerformance)
-                        .count(),
-                    self.c
-                        .apps
-                        .iter()
-                        .filter(|a| a.preference.mode == PreferenceMode::PowerSaving)
-                        .count(),
-                    self.c
-                        .apps
-                        .iter()
-                        .filter(|a| matches!(a.preference.mode, PreferenceMode::Specific(_)))
-                        .count(),
-                ];
-                ui.columns(4, |columns| {
-                    for (i, col) in columns.iter_mut().enumerate() {
-                        egui::Frame::group(col.style()).show(col, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.label(text(
+        if self.settings_page {
+            return;
+        }
+        egui::TopBottomPanel::top("header")
+            .frame(
+                egui::Frame::NONE
+                    .fill(Palette::for_theme(!ctx.style().visuals.dark_mode).canvas)
+                    .inner_margin(egui::Margin::symmetric(16, 12)),
+            )
+            .show(ctx, |ui| {
+                if self.background_blocked() {
+                    ui.disable();
+                }
+                if !self.settings_page {
+                    let counts = [
+                        self.c.apps.len(),
+                        self.c
+                            .apps
+                            .iter()
+                            .filter(|a| a.preference.mode == PreferenceMode::HighPerformance)
+                            .count(),
+                        self.c
+                            .apps
+                            .iter()
+                            .filter(|a| a.preference.mode == PreferenceMode::PowerSaving)
+                            .count(),
+                        self.c
+                            .apps
+                            .iter()
+                            .filter(|a| matches!(a.preference.mode, PreferenceMode::Specific(_)))
+                            .count(),
+                    ];
+                    ui.columns(4, |columns| {
+                        for (i, col) in columns.iter_mut().enumerate() {
+                            let p = Palette::from_ui(col);
+                            let (rect, _) = col.allocate_exact_size(
+                                egui::vec2(col.available_width(), 82.0),
+                                egui::Sense::hover(),
+                            );
+                            col.painter().rect_filled(rect, 12.0, p.surface);
+                            col.painter().rect_stroke(
+                                rect,
+                                12.0,
+                                egui::Stroke::new(1.0_f32, p.border),
+                                egui::StrokeKind::Inside,
+                            );
+                            col.painter().circle_filled(
+                                rect.min + egui::vec2(17.0, 19.0),
+                                3.5,
+                                [CYAN, AMBER, GREEN, PURPLE][i],
+                            );
+                            let title = text(
                                 zh,
                                 ["全部软件", "高性能", "节能", "指定硬件"][i],
                                 [
@@ -463,201 +595,237 @@ impl Application {
                                     "Power saving",
                                     "Specific GPU",
                                 ][i],
-                            ));
-                            ui.label(RichText::new(counts[i].to_string()).size(24.0).monospace());
-                        });
-                    }
-                });
-                ui.add_space(5.0);
-                ui.add_enabled_ui(search_enabled, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        let search = ui.add_sized(
-                            [300.0_f32.min(ui.available_width()), 28.0],
-                            egui::TextEdit::singleline(&mut self.c.search)
-                                .id_salt("search")
-                                .hint_text(text(
-                                    zh,
-                                    "搜索应用、发布者、路径 · Ctrl+F",
-                                    "Search apps, publisher, path · Ctrl+F",
-                                )),
-                        );
-                        if search_enabled && self.search_focus {
-                            search.request_focus();
-                            self.search_focus = false;
-                            self.table_focus = false;
-                        }
-                        if search_enabled && search.has_focus() {
-                            self.table_focus = false;
-                            if ui.input_mut(|i| {
-                                i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
-                            }) {
-                                search.surrender_focus();
-                                self.table_focus = true;
-                                self.scroll_to = self.c.navigate(1, false);
+                            );
+                            col.painter().text(
+                                rect.min + egui::vec2(28.0, 19.0),
+                                egui::Align2::LEFT_CENTER,
+                                title,
+                                egui::FontId::proportional(
+                                    (self.c.settings.font_size as f32 - 1.5).max(10.0),
+                                ),
+                                p.secondary,
+                            );
+                            col.painter().text(
+                                rect.min + egui::vec2(14.0, 53.0),
+                                egui::Align2::LEFT_CENTER,
+                                counts[i].to_string(),
+                                egui::FontId::monospace(self.c.settings.font_size as f32 + 10.0),
+                                p.text,
+                            );
+                            if rect.width() > 180.0 {
+                                let sub = match i {
+                                    0 => text(zh, "已同步", "Synced"),
+                                    1 | 2 => self
+                                        .c
+                                        .gpus
+                                        .iter()
+                                        .find(|g| {
+                                            if i == 1 {
+                                                g.role == "discrete"
+                                            } else {
+                                                g.role == "integrated"
+                                            }
+                                        })
+                                        .map(|g| g.name.chars().take(18).collect())
+                                        .unwrap_or_else(|| "Auto".into()),
+                                    _ => text(zh, "原生标识", "Native ID"),
+                                };
+                                col.painter().text(
+                                    egui::pos2(rect.right() - 12.0, rect.top() + 19.0),
+                                    egui::Align2::RIGHT_CENTER,
+                                    sub,
+                                    egui::FontId::proportional(10.5),
+                                    p.muted,
+                                );
                             }
                         }
-                        if search_enabled
-                            && search.changed()
-                            && self.last_search_text != self.c.search
-                        {
-                            self.c.refilter();
-                            self.last_search_text = self.c.search.clone();
-                        }
-                        for (filter, ch, en) in [
-                            (Filter::All, "全部", "All"),
-                            (Filter::Assigned, "已指定", "Assigned"),
-                            (Filter::Unassigned, "未指定", "Unassigned"),
-                        ] {
-                            let response =
-                                ui.selectable_label(self.c.filter == filter, text(zh, ch, en));
-                            #[cfg(test)]
-                            self.header_probes.push(response.rect);
-                            if response.clicked() {
-                                self.c.filter = filter;
-                                self.c.refilter()
-                            }
-                        }
-                        ui.label(format!("{} / {}", self.c.visible.len(), self.c.apps.len()));
-                    })
-                });
-                ui.horizontal_wrapped(|ui| {
-                    if ui
-                        .add_enabled(
-                            !self.c.busy && !self.c.closing,
-                            egui::Button::new(text(zh, "刷新 · F5", "Refresh · F5")),
-                        )
-                        .clicked()
-                    {
-                        self.start_scan(ctx)
-                    }
-                    if self.c.busy && {
-                        let cancel = ui
-                            .push_id("cancel-task", |ui| {
-                                ui.button(text(zh, "取消任务", "Cancel task"))
-                            })
-                            .inner;
-                        cancel.clicked()
-                            || (self.c.batch.is_some()
-                                && cancel.is_pointer_button_down_on()
-                                && ui.input(|i| i.pointer.primary_down()))
-                    } {
-                        // The Cancel button disappears when the batch ends. Own
-                        // the matching release instead of giving it to its neighbor.
-                        self.modal_gesture |= ui.input(|i| i.pointer.any_down());
-                        self.c.cancelled = true;
-                        if let Some(job) = &self.job {
-                            job.cancel.cancel()
-                        }
-                        self.progress = text(
-                            zh,
-                            "正在取消；等待系统调用返回…",
-                            "Cancelling; waiting for synchronous OS calls…",
-                        );
-                    }
-                    if ui
-                        .add_enabled(
-                            !self.c.busy
-                                && !self.c.closing
-                                && self.c.mode != Mode::Preview
-                                && !self.options.readonly_output,
-                            egui::Button::new(text(zh, "添加便携目录", "Add portable folder")),
-                        )
-                        .on_hover_text(text(
-                            zh,
-                            "仅当前运行保留。演示模式不会扫描真实目录。",
-                            "Retained for this run. Mock mode never scans real directories.",
-                        ))
-                        .clicked()
-                    {
-                        match gpuroute::windows::system::pick_folder() {
-                            Ok(Some(folder)) => {
-                                if !self.c.folders.contains(&folder) {
-                                    self.c.folders.push(folder)
-                                }
-                                self.start_scan(ctx)
-                            }
-                            Ok(None) => {}
-                            Err(e) => self.c.error = Some(e),
-                        }
-                    }
-                    if ui
-                        .add_enabled(
-                            !self.options.readonly_output && !self.c.closing,
-                            egui::Button::new(text(
-                                zh,
-                                "系统图形设置",
-                                "Windows graphics settings",
-                            )),
-                        )
-                        .clicked()
-                    {
-                        if let Err(e) = gpuroute::windows::system::open_graphics_settings() {
-                            self.c.error = Some(e)
-                        }
-                    }
+                    });
+                    ui.add_space(4.0);
+                    self.filter_tools(ui, ctx, search_enabled);
                     let missing = self
                         .c
                         .apps
                         .iter()
                         .filter(|a| matches!(&a.source,AppSource::Other(s)if s=="已失效"))
                         .count();
-                    if missing > 0
-                        && ui
-                            .add_enabled(
-                                writable,
-                                egui::Button::new(format!(
-                                    "{} ({missing})",
-                                    text(zh, "清理失效记录", "Clean missing records")
-                                )),
-                            )
-                            .clicked()
-                    {
-                        self.confirm_cleanup = true
-                    }
-                    if !self.c.selected.is_empty() {
-                        ui.label(format!(
-                            "{} {}",
-                            self.c.selected.len(),
-                            text(zh, "已选择", "selected")
-                        ));
-                        for (mode, ch, en) in [
-                            (PreferenceMode::HighPerformance, "高性能", "High"),
-                            (PreferenceMode::PowerSaving, "节能", "Power"),
-                            (PreferenceMode::Default, "重置 GPU", "Reset GPU"),
-                        ] {
-                            if ui
-                                .add_enabled(writable, egui::Button::new(text(zh, ch, en)))
-                                .clicked()
-                            {
-                                let keys: Vec<_> = self.c.selected.iter().cloned().collect();
-                                self.c.start_batch(&keys, BatchAction::Assign(mode));
+                    if self.c.busy || !self.c.selected.is_empty() || missing > 0 {
+                        ui.horizontal_wrapped(|ui| {
+                            if self.c.busy && {
+                                let cancel = ui
+                                    .push_id("cancel-task", |ui| {
+                                        ui.button(text(zh, "取消任务", "Cancel task"))
+                                    })
+                                    .inner;
+                                cancel.clicked()
+                                    || (self.c.batch.is_some()
+                                        && cancel.is_pointer_button_down_on()
+                                        && ui.input(|i| i.pointer.primary_down()))
+                            } {
+                                // The Cancel button disappears when the batch ends. Own
+                                // the matching release instead of giving it to its neighbor.
+                                self.modal_gesture |= ui.input(|i| i.pointer.any_down());
+                                self.c.cancelled = true;
+                                if let Some(job) = &self.job {
+                                    job.cancel.cancel()
+                                }
+                                self.progress = text(
+                                    zh,
+                                    "正在取消；等待系统调用返回…",
+                                    "Cancelling; waiting for synchronous OS calls…",
+                                );
                             }
+                            if missing > 0
+                                && ui
+                                    .add_enabled(
+                                        writable,
+                                        egui::Button::new(format!(
+                                            "{} ({missing})",
+                                            text(zh, "清理失效记录", "Clean missing records")
+                                        )),
+                                    )
+                                    .clicked()
+                            {
+                                self.confirm_cleanup = true
+                            }
+                            if !self.c.selected.is_empty() {
+                                ui.label(format!(
+                                    "{} {}",
+                                    self.c.selected.len(),
+                                    text(zh, "已选择", "selected")
+                                ));
+                                for (mode, ch, en) in [
+                                    (PreferenceMode::HighPerformance, "高性能", "High"),
+                                    (PreferenceMode::PowerSaving, "节能", "Power"),
+                                    (PreferenceMode::Default, "重置 GPU", "Reset GPU"),
+                                ] {
+                                    if ui
+                                        .add_enabled(writable, egui::Button::new(text(zh, ch, en)))
+                                        .clicked()
+                                    {
+                                        let keys: Vec<_> =
+                                            self.c.selected.iter().cloned().collect();
+                                        self.c.start_batch(&keys, BatchAction::Assign(mode));
+                                    }
+                                }
+                                if ui
+                                    .add_enabled(
+                                        writable,
+                                        egui::Button::new(text(
+                                            zh,
+                                            "删除完整记录",
+                                            "Delete full records",
+                                        )),
+                                    )
+                                    .clicked()
+                                {
+                                    self.confirm_delete =
+                                        Some(self.c.selected.iter().cloned().collect())
+                                }
+                            }
+                        });
+                    }
+                }
+                ui.add_space(6.0);
+            });
+    }
+    fn filter_tools(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, search_enabled: bool) {
+        let zh = self.zh();
+        let (strip, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
+        let tools_width = 4.0 * 32.0 + 3.0 * 8.0;
+        let filter_rect = egui::Rect::from_min_max(
+            strip.min,
+            egui::pos2(strip.right() - tools_width - 8.0, strip.bottom()),
+        );
+        let mut filters = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("legacy-filters")
+                .max_rect(filter_rect)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        if !search_enabled {
+            filters.disable();
+        }
+        for (filter, ch, en) in [
+            (Filter::All, "全部", "All"),
+            (Filter::Assigned, "已指定", "Assigned"),
+            (Filter::Unassigned, "未指定", "Unassigned"),
+        ] {
+            let response = filters.selectable_label(self.c.filter == filter, text(zh, ch, en));
+            #[cfg(test)]
+            self.header_probes.push(response.rect);
+            if response.clicked() {
+                self.c.filter = filter;
+                self.c.refilter();
+            }
+        }
+        for (i, icon, label) in [
+            (0, Icon::Refresh, text(zh, "刷新 · F5", "Refresh · F5")),
+            (1, Icon::Folder, text(zh, "添加目录", "Add folder")),
+            (
+                2,
+                Icon::External,
+                text(zh, "系统显卡设置", "Windows graphics settings"),
+            ),
+            (3, Icon::Settings, text(zh, "设置", "Settings")),
+        ] {
+            let rect = egui::Rect::from_min_size(
+                egui::pos2(
+                    strip.right() - tools_width + i as f32 * 40.0,
+                    strip.top() + 1.0,
+                ),
+                egui::vec2(32.0, 28.0),
+            );
+            let mut tool = ui.new_child(
+                egui::UiBuilder::new()
+                    .id_salt(("legacy-tool", i))
+                    .max_rect(rect),
+            );
+            if self.c.closing
+                || (i < 2 && self.c.busy)
+                || ((i == 1 || i == 2)
+                    && (self.c.mode == Mode::Preview || self.options.readonly_output))
+            {
+                tool.disable();
+            }
+            let response = icon.button(&mut tool, &label);
+            #[cfg(test)]
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new(("legacy-tool", i)), response.rect));
+            if response.clicked() {
+                match i {
+                    0 => self.start_scan(ctx),
+                    1 => match gpuroute::windows::system::pick_folder() {
+                        Ok(Some(folder)) => {
+                            if !self.c.folders.contains(&folder) {
+                                self.c.folders.push(folder);
+                            }
+                            self.start_scan(ctx);
                         }
-                        if ui
-                            .add_enabled(
-                                writable,
-                                egui::Button::new(text(zh, "删除完整记录", "Delete full records")),
-                            )
-                            .clicked()
-                        {
-                            self.confirm_delete = Some(self.c.selected.iter().cloned().collect())
+                        Ok(None) => {}
+                        Err(error) => self.c.error = Some(error),
+                    },
+                    2 => {
+                        if let Err(error) = gpuroute::windows::system::open_graphics_settings() {
+                            self.c.error = Some(error)
                         }
                     }
-                });
+                    _ => self.settings_page = true,
+                }
             }
-            ui.add_space(6.0);
-        });
+        }
     }
     fn table(&mut self, ui: &mut egui::Ui) {
         #[cfg(test)]
         self.row_probes.clear();
         let zh = self.zh();
-        let row_height = self.c.settings.font_size as f32 + 20.0;
+        let row_height = self.c.settings.font_size as f32 + 25.0;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let palette = Palette::from_ui(ui);
         let width = ui.available_width();
-        let app_w = (width * 0.27).clamp(160.0, 300.0);
-        let pref_w = (width * 0.25).clamp(150.0, 260.0);
-        let source_w = (width * 0.13).clamp(75.0, 125.0);
-        let size_w = (width * 0.08).clamp(45.0, 85.0);
+        let app_w = (width * 0.22).clamp(130.0, 230.0);
+        let pref_w = (width * 0.20).clamp(145.0, 232.0);
+        let source_w = (width * 0.10).clamp(65.0, 112.0);
+        let size_w = (width * 0.08).clamp(45.0, 92.0);
         let columns = [
             0.0,
             30.0,
@@ -667,24 +835,23 @@ impl Application {
             30.0 + app_w + pref_w + source_w + size_w,
             width,
         ];
-        ui.horizontal(|ui| {
-            for (label, w) in [
-                (text(zh, "应用名称", "Application"), app_w),
-                (text(zh, "GPU 偏好", "GPU preference"), pref_w),
-                (text(zh, "来源 / 状态", "Source / status"), source_w),
-                (text(zh, "大小", "Size"), size_w),
-                (
-                    text(zh, "完整路径", "Full path"),
-                    (width - columns[5]).max(80.0),
-                ),
-            ] {
-                ui.add_sized(
-                    [w - 8.0, 22.0],
-                    egui::Label::new(RichText::new(label).strong()).truncate(),
-                );
-            }
-        });
-        ui.separator();
+        let (head, _) = ui.allocate_exact_size(egui::vec2(width, 33.0), egui::Sense::hover());
+        ui.painter().rect_filled(head, 0.0, palette.header);
+        for (label, x) in [
+            (text(zh, "名称", "Name"), 0.0),
+            (text(zh, "显卡设置", "Graphics"), columns[2]),
+            (text(zh, "来源", "Source"), columns[3]),
+            (text(zh, "大小", "Size"), columns[4]),
+            (text(zh, "路径", "Path"), columns[5]),
+        ] {
+            ui.painter().text(
+                egui::pos2(head.left() + x + 8.0, head.center().y),
+                egui::Align2::LEFT_CENTER,
+                label,
+                egui::FontId::proportional((self.c.settings.font_size as f32 - 2.5).max(9.0)),
+                palette.muted,
+            );
+        }
         let options = self.c.options();
         let mut actions = Vec::new();
         let mut deletes = Vec::new();
@@ -724,10 +891,13 @@ impl Application {
                 if selected {
                     ui.painter()
                         .rect_filled(rect, 3.0, ui.visuals().selection.bg_fill);
-                } else if row % 2 == 0 {
-                    ui.painter()
-                        .rect_filled(rect, 0.0, ui.visuals().faint_bg_color);
+                } else {
+                    ui.painter().rect_filled(rect, 0.0, palette.surface);
                 }
+                ui.painter().line_segment(
+                    [rect.left_bottom(), rect.right_bottom()],
+                    egui::Stroke::new(0.5_f32, palette.border),
+                );
                 let cell = |i: usize| {
                     egui::Rect::from_min_max(
                         egui::pos2(rect.left() + columns[i] + 4.0, rect.top() + 3.0),
@@ -740,17 +910,18 @@ impl Application {
                 };
                 if let AppTarget::FilePath(path) = &app.target {
                     if let Some(texture) = self.icons.get(path) {
-                        ui.put(cell(0), egui::Image::new((texture, egui::vec2(22.0, 22.0))));
+                        ui.put(cell(0), egui::Image::new((texture, egui::vec2(16.0, 16.0))));
                     } else {
-                        ui.put(cell(0), egui::Label::new("□"));
+                        Icon::App.paint(ui.painter(), cell(0), CYAN);
                     }
+                } else {
+                    Icon::App.paint(ui.painter(), cell(0), CYAN);
                 }
                 ui.put(
                     cell(1),
-                    egui::Button::new(&app.name)
+                    egui::Label::new(&app.name)
+                        .halign(egui::Align::Min)
                         .sense(egui::Sense::hover())
-                        .selected(selected)
-                        .frame(false)
                         .truncate(),
                 );
                 let response = ui
@@ -784,6 +955,33 @@ impl Application {
                 let table_clip = ui.clip_rect();
                 ui.scope_builder(egui::UiBuilder::new().max_rect(cell(2)), |ui| {
                     ui.set_clip_rect(ui.clip_rect().intersect(cell(2)));
+                    let tint = match &old {
+                        PreferenceMode::HighPerformance => Some(AMBER),
+                        PreferenceMode::PowerSaving => Some(GREEN),
+                        PreferenceMode::Specific(_) => Some(PURPLE),
+                        _ => None,
+                    };
+                    if let Some(tint) = tint {
+                        let base = palette.elevated;
+                        let blend =
+                            |a: u8, b: u8| (a as f32 * 0.84 + b as f32 * 0.16).round() as u8;
+                        let bg = Color32::from_rgb(
+                            blend(base.r(), tint.r()),
+                            blend(base.g(), tint.g()),
+                            blend(base.b(), tint.b()),
+                        );
+                        let style = ui.style_mut();
+                        for widget in [
+                            &mut style.visuals.widgets.inactive,
+                            &mut style.visuals.widgets.hovered,
+                            &mut style.visuals.widgets.active,
+                        ] {
+                            widget.bg_fill = bg;
+                            widget.weak_bg_fill = bg;
+                            widget.bg_stroke =
+                                egui::Stroke::new(1.0_f32, tint.gamma_multiply(0.65));
+                        }
+                    }
                     #[cfg(test)]
                     {
                         self.row_probes.last_mut().unwrap().clip = ui.clip_rect();
@@ -803,7 +1001,30 @@ impl Application {
                         |ui| {
                             let _combo = egui::ComboBox::from_id_salt((&key, "gpu"))
                                 .width(cell(2).width() - 8.0)
-                                .selected_text(label)
+                                .selected_text(RichText::new(label).color(match &old {
+                                    PreferenceMode::HighPerformance => {
+                                        if ui.visuals().dark_mode {
+                                            Color32::from_rgb(232, 202, 155)
+                                        } else {
+                                            Color32::from_rgb(138, 90, 26)
+                                        }
+                                    }
+                                    PreferenceMode::PowerSaving => {
+                                        if ui.visuals().dark_mode {
+                                            Color32::from_rgb(155, 213, 189)
+                                        } else {
+                                            Color32::from_rgb(31, 111, 82)
+                                        }
+                                    }
+                                    PreferenceMode::Specific(_) => {
+                                        if ui.visuals().dark_mode {
+                                            Color32::from_rgb(199, 184, 234)
+                                        } else {
+                                            Color32::from_rgb(82, 58, 138)
+                                        }
+                                    }
+                                    _ => palette.text,
+                                }))
                                 .show_ui(ui, |ui| {
                                     if self.background_blocked() || self.c.busy || self.c.closing {
                                         ui.disable();
@@ -852,27 +1073,48 @@ impl Application {
                 }
                 ui.put(
                     cell(3),
-                    egui::Label::new(if running {
-                        text(zh, "● 运行中", "● Running")
-                    } else {
-                        source
-                    })
+                    egui::Label::new(
+                        RichText::new(if running {
+                            text(zh, "● 运行中", "● Running")
+                        } else {
+                            source
+                        })
+                        .small()
+                        .color(if running {
+                            GREEN
+                        } else {
+                            palette.muted
+                        }),
+                    )
+                    .halign(egui::Align::Min)
                     .truncate(),
                 );
                 ui.put(
                     cell(4),
-                    egui::Label::new(if size >= 1024.0 {
-                        format!("{:.1} GiB", size / 1024.0)
-                    } else if size > 0.0 {
-                        format!("{size:.0} MiB")
-                    } else {
-                        "—".into()
-                    })
+                    egui::Label::new(
+                        RichText::new(if size >= 1024.0 {
+                            format!("{:.1} GB", size / 1024.0)
+                        } else if size > 0.0 {
+                            format!("{size:.0} MB")
+                        } else {
+                            "—".into()
+                        })
+                        .small()
+                        .color(palette.secondary),
+                    )
+                    .halign(egui::Align::Max)
                     .truncate(),
                 );
                 ui.put(
                     cell(5),
-                    egui::Label::new(RichText::new(&path).monospace()).truncate(),
+                    egui::Label::new(
+                        RichText::new(&path)
+                            .monospace()
+                            .small()
+                            .color(palette.muted),
+                    )
+                    .halign(egui::Align::Min)
+                    .truncate(),
                 )
                 .on_hover_text(&path);
                 if response.clicked() {
@@ -1026,128 +1268,212 @@ impl Application {
         let mut candidate = ctx
             .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
             .unwrap_or_else(|| self.c.settings.clone());
+        if ui.button(text(zh, "返回", "Back")).clicked() {
+            self.settings_page = false;
+        }
+        ui.add_space(8.0);
         ui.heading(text(zh, "语言与外观", "Language & appearance"));
-        ui.label(text(
-            zh,
-            "保存成功后应用；字体、渲染设置重启生效。",
-            "Applied after successful save. Font and renderer changes require restart.",
-        ));
-        egui::Grid::new("settings-grid")
-            .num_columns(2)
-            .spacing([30.0, 14.0])
-            .show(ui, |ui| {
-                ui.label(text(zh, "界面语言", "Language"));
-                choice(
-                    ui,
-                    "language",
-                    &mut candidate.language,
-                    &[
-                        ("system", "跟随系统 / System"),
-                        ("zh_CN", "简体中文"),
-                        ("en_US", "English"),
-                    ],
-                );
-                ui.end_row();
-                ui.label(text(zh, "主题", "Theme"));
-                choice(
-                    ui,
-                    "theme",
-                    &mut candidate.theme,
-                    &[
-                        ("system", "跟随系统 / System"),
-                        ("light", "浅色 / Light"),
-                        ("dark", "深色 / Dark"),
-                    ],
-                );
-                ui.end_row();
-                ui.label(text(zh, "界面缩放", "UI scale"));
-                ui.add(egui::Slider::new(&mut candidate.ui_scale, 80..=150).suffix("%"));
-                ui.end_row();
-                ui.label(text(zh, "字体大小", "Font size"));
-                ui.add(egui::Slider::new(&mut candidate.font_size, 11..=20).suffix(" px"));
-                ui.end_row();
-                ui.label(text(zh, "已安装字体", "Installed fonts"));
-                if self.fonts.is_none()
-                    && ui
-                        .button(text(zh, "读取字体列表", "Load font list"))
-                        .clicked()
-                {
-                    self.fonts = Some(font::installed_fonts())
-                } else if let Some(fonts) = &self.fonts {
-                    ui.label(format!(
-                        "{} {}",
-                        fonts.len(),
-                        text(zh, "字体家族", "families")
-                    ));
-                }
-                ui.end_row();
-                for (id, label, value, mono) in [
-                    (
-                        "ui-font",
-                        text(zh, "界面字体（重启生效）", "UI font (restart)"),
-                        &mut candidate.ui_font,
-                        false,
-                    ),
-                    (
-                        "mono-font",
-                        text(zh, "等宽字体（重启生效）", "Mono font (restart)"),
-                        &mut candidate.mono_font,
-                        true,
-                    ),
-                ] {
-                    ui.label(label);
-                    egui::ComboBox::from_id_salt(id)
-                        .selected_text(value.clone())
-                        .width(300.0)
-                        .show_ui(ui, |ui| {
-                            if let Some(fonts) = &self.fonts {
-                                for font in fonts.iter().filter(|f| !mono || f.mono) {
-                                    ui.selectable_value(value, font.family.clone(), &font.family);
-                                }
-                            } else {
-                                ui.label(text(
-                                    zh,
-                                    "请先读取真实字体列表",
-                                    "Load the actual installed font list first",
-                                ));
-                            }
-                        });
-                    ui.end_row();
-                }
-                ui.label(text(zh, "控件动画", "Control animations"));
-                choice(
-                    ui,
-                    "animation",
-                    &mut candidate.ui_animation,
-                    &[
-                        ("system", "跟随系统 / System"),
-                        ("on", "开 / On"),
-                        ("off", "关 / Off"),
-                    ],
-                );
-                ui.end_row();
-                ui.label(text(
+        ui.add_space(6.0);
+        let reset = text(zh, "恢复默认", "Reset");
+        let system = text(zh, "跟随系统", "System");
+        let light = text(zh, "浅色", "Light");
+        let dark = text(zh, "深色", "Dark");
+        presentation::section(ui, |ui| {
+            presentation::setting_row(
+                ui,
+                &text(zh, "界面语言", "Language"),
+                &text(zh, "切换显示语言", "Choose the interface language"),
+                |ui| {
+                    choice(
+                        ui,
+                        "language",
+                        &mut candidate.language,
+                        &[
+                            ("system", &system),
+                            ("zh_CN", "简体中文"),
+                            ("en_US", "English"),
+                        ],
+                    );
+                },
+            );
+            presentation::setting_row(
+                ui,
+                &text(zh, "主题", "Theme"),
+                &text(
                     zh,
-                    "硬件加速（重启生效）",
-                    "Hardware acceleration (restart)",
-                ));
-                ui.checkbox(
-                    &mut candidate.hardware_accel,
-                    text(
+                    "深色、浅色或跟随系统",
+                    "Dark, light or system appearance",
+                ),
+                |ui| {
+                    choice(
+                        ui,
+                        "theme",
+                        &mut candidate.theme,
+                        &[("system", &system), ("light", &light), ("dark", &dark)],
+                    );
+                },
+            );
+            presentation::setting_row(
+                ui,
+                &text(zh, "界面缩放", "UI scale"),
+                &text(zh, "范围 80%–150%", "Range 80%–150%"),
+                |ui| {
+                    if ui.small_button(&reset).clicked() {
+                        candidate.ui_scale = 100;
+                    }
+                    ui.add(egui::Slider::new(&mut candidate.ui_scale, 80..=150).suffix("%"));
+                },
+            );
+            presentation::setting_row(
+                ui,
+                &text(zh, "字体大小", "Font size"),
+                &text(
+                    zh,
+                    "范围 11–20px，按比例调整",
+                    "11–20 px, scaled with the interface",
+                ),
+                |ui| {
+                    if ui.small_button(&reset).clicked() {
+                        candidate.font_size = 13;
+                    }
+                    ui.add(egui::Slider::new(&mut candidate.font_size, 11..=20).suffix(" px"));
+                },
+            );
+            for (id, label, value, mono) in [
+                (
+                    "ui-font",
+                    text(zh, "界面字体", "UI font"),
+                    &mut candidate.ui_font,
+                    false,
+                ),
+                (
+                    "mono-font",
+                    text(zh, "等宽字体", "Mono font"),
+                    &mut candidate.mono_font,
+                    true,
+                ),
+            ] {
+                presentation::setting_row(
+                    ui,
+                    &label,
+                    &text(
                         zh,
-                        "关闭时真正使用 CPU / WARP",
-                        "Off genuinely selects CPU / WARP",
+                        "从已安装字体选择，重启生效",
+                        "Installed fonts only; restart required",
                     ),
+                    |ui| {
+                        if ui.small_button(&reset).clicked() {
+                            *value = if mono {
+                                AppSettings::default().mono_font
+                            } else {
+                                AppSettings::default().ui_font
+                            };
+                        }
+                        egui::ComboBox::from_id_salt(id)
+                            .selected_text(value.clone())
+                            .width(180.0)
+                            .show_ui(ui, |ui| {
+                                if let Some(fonts) = &self.fonts {
+                                    for font in fonts.iter().filter(|f| !mono || f.mono) {
+                                        ui.selectable_value(
+                                            value,
+                                            font.family.clone(),
+                                            &font.family,
+                                        );
+                                    }
+                                } else if ui
+                                    .button(text(zh, "读取字体列表", "Load font list"))
+                                    .clicked()
+                                {
+                                    self.fonts = Some(font::installed_fonts());
+                                }
+                            });
+                    },
                 );
-                ui.end_row();
-                ui.label(text(
+            }
+        });
+        ui.add_space(8.0);
+        ui.heading(text(zh, "动画", "Animation"));
+        presentation::section(ui, |ui| {
+            presentation::setting_row(
+                ui,
+                &text(zh, "界面动画", "Control animations"),
+                &text(
                     zh,
-                    "自身渲染 GPU（重启生效）",
-                    "Own rendering GPU (restart)",
-                ));
-                egui::ComboBox::from_id_salt("renderer")
-                    .selected_text(&candidate.render_gpu)
-                    .width(300.0)
+                    "菜单、下拉框与提示动画",
+                    "Menus, drop-downs and tooltips",
+                ),
+                |ui| {
+                    choice(
+                        ui,
+                        "animation",
+                        &mut candidate.ui_animation,
+                        &[
+                            ("system", &system),
+                            ("on", &text(zh, "开", "On")),
+                            ("off", &text(zh, "关", "Off")),
+                        ],
+                    );
+                },
+            );
+        });
+        ui.add_space(8.0);
+        ui.heading(text(
+            zh,
+            "硬件加速与渲染",
+            "Hardware acceleration & rendering",
+        ));
+        presentation::section(ui, |ui| {
+            presentation::setting_row(
+                ui,
+                &text(zh, "硬件加速", "Hardware acceleration"),
+                &text(
+                    zh,
+                    "关闭后使用 CPU/WARP，重启生效",
+                    "Off uses CPU/WARP; restart required",
+                ),
+                |ui| {
+                    egui::ComboBox::from_id_salt("hardware-accel")
+                        .selected_text(text(
+                            zh,
+                            if candidate.hardware_accel {
+                                "开"
+                            } else {
+                                "关"
+                            },
+                            if candidate.hardware_accel {
+                                "On"
+                            } else {
+                                "Off"
+                            },
+                        ))
+                        .width(180.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut candidate.hardware_accel,
+                                true,
+                                text(zh, "开", "On"),
+                            );
+                            ui.selectable_value(
+                                &mut candidate.hardware_accel,
+                                false,
+                                text(zh, "关", "Off"),
+                            );
+                        });
+                },
+            );
+            presentation::setting_row(
+                ui,
+                &text(zh, "渲染 GPU", "Rendering GPU"),
+                &text(
+                    zh,
+                    "重启生效；不可用时明确提示，不静默替换",
+                    "Restart required; unavailable devices are not silently replaced",
+                ),
+                |ui| {
+                    egui::ComboBox::from_id_salt("renderer")
+                    .selected_text(if candidate.render_gpu=="auto"{text(zh,"自动","Auto")}else{candidate.render_gpu.clone()})
+                    .width(220.0)
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut candidate.render_gpu,
@@ -1182,13 +1508,14 @@ impl Application {
                     })
                     .response
                     .on_hover_text(text(zh, "重复硬件 ID 只在唯一连接桌面时可选择；不会静默换卡。", "Duplicate hardware IDs require one desktop-attached adapter; never silently selects another GPU."));
-                ui.end_row();
-            });
+                },
+            );
+        });
         ui.add_space(10.0);
         ui.horizontal(|ui| {
             if ui.button(text(zh, "保存并应用", "Save & apply")).clicked() {
                 self.persist_settings(candidate.clone(), ctx, frame);
-                candidate = self.c.settings.clone();
+                // Failed saves keep the draft visible so the user can correct it.
             }
             if ui
                 .button(text(zh, "恢复外观默认值", "Reset appearance defaults"))
@@ -1525,76 +1852,134 @@ impl Application {
             self.shortcuts(ctx)
         }
         self.header(ctx);
-        egui::TopBottomPanel::bottom("footer").show(ctx, |ui| {
-            if self.background_blocked() {
-                ui.disable();
-            }
-            if self.c.closing {
-                ui.colored_label(
-                    Color32::LIGHT_RED,
-                    text(
-                        self.zh(),
-                        "正在安全关闭，等待工作线程结束…",
-                        "Closing safely; waiting for worker joins…",
-                    ),
-                );
-            } else {
-                ui.horizontal(|ui| {
-                    ui.label(&self.progress);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.small(format!("D3D12 · {} · {}", self.adapter, self.device_type));
-                    });
-                });
-            }
-            if let Some(error) = self.c.error.clone() {
-                ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(Color32::LIGHT_RED, &error);
-                    if ui
-                        .small_button(text(self.zh(), "关闭提示", "Dismiss"))
-                        .clicked()
-                    {
-                        self.c.error = None
-                    }
-                });
-            }
-            for (label, warnings) in [
-                (
-                    text(self.zh(), "扫描警告", "Scan warnings"),
-                    &self.c.warnings,
-                ),
-                (
-                    text(self.zh(), "操作失败", "Operation failures"),
-                    &self.c.operation_warnings,
-                ),
-            ] {
-                if warnings.is_empty() {
-                    continue;
+        egui::TopBottomPanel::bottom("footer")
+            .frame(
+                egui::Frame::NONE
+                    .fill(Palette::for_theme(!ctx.style().visuals.dark_mode).status)
+                    .inner_margin(egui::Margin::symmetric(14, 6)),
+            )
+            .show(ctx, |ui| {
+                if self.background_blocked() {
+                    ui.disable();
                 }
-                egui::CollapsingHeader::new(format!("{label} ({})", warnings.len())).show(
-                    ui,
-                    |ui| {
-                        egui::ScrollArea::vertical()
-                            .max_height(120.0)
-                            .show(ui, |ui| {
-                                for warning in warnings {
-                                    ui.label(warning);
-                                }
-                            });
-                    },
-                );
-            }
-        });
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.add_enabled_ui(!self.c.closing && !self.c.busy, |ui| {
-                if self.settings_page {
-                    ui.add_enabled_ui(!self.background_blocked(), |ui| {
-                        egui::ScrollArea::vertical().show(ui, |ui| self.settings(ui, ctx, frame));
-                    });
+                if self.c.closing {
+                    ui.colored_label(
+                        Color32::LIGHT_RED,
+                        text(
+                            self.zh(),
+                            "正在安全关闭，等待工作线程结束…",
+                            "Closing safely; waiting for worker joins…",
+                        ),
+                    );
                 } else {
-                    self.table(ui)
+                    ui.horizontal(|ui| {
+                        let mode = match self.c.mode {
+                            Mode::Preview => text(
+                                self.zh(),
+                                "演示预览 · 不改真实偏好",
+                                "Preview · No real writes",
+                            ),
+                            Mode::ReadOnly => text(
+                                self.zh(),
+                                "真实只读 · 禁止写入",
+                                "Read-only · Writes disabled",
+                            ),
+                            Mode::Live => text(
+                                self.zh(),
+                                "LIVE · 修改真实偏好",
+                                "LIVE · Writes real preferences",
+                            ),
+                        };
+                        ui.label(
+                            RichText::new(mode)
+                                .small()
+                                .color(if self.c.mode == Mode::Live {
+                                    Color32::LIGHT_RED
+                                } else {
+                                    CYAN
+                                }),
+                        );
+                        ui.add(egui::Label::new(RichText::new(&self.progress).small()).truncate())
+                            .on_hover_text(&self.progress);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(format!("D3D12 · {}", self.adapter))
+                                        .small()
+                                        .color(Palette::from_ui(ui).muted),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(format!("{} / {}", self.adapter, self.device_type));
+                        });
+                    });
+                }
+                if let Some(error) = self.c.error.clone() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.colored_label(Color32::LIGHT_RED, &error);
+                        if ui
+                            .small_button(text(self.zh(), "关闭提示", "Dismiss"))
+                            .clicked()
+                        {
+                            self.c.error = None
+                        }
+                    });
+                }
+                for (label, warnings) in [
+                    (
+                        text(self.zh(), "扫描警告", "Scan warnings"),
+                        &self.c.warnings,
+                    ),
+                    (
+                        text(self.zh(), "操作失败", "Operation failures"),
+                        &self.c.operation_warnings,
+                    ),
+                ] {
+                    if warnings.is_empty() {
+                        continue;
+                    }
+                    egui::CollapsingHeader::new(format!("{label} ({})", warnings.len())).show(
+                        ui,
+                        |ui| {
+                            egui::ScrollArea::vertical()
+                                .max_height(120.0)
+                                .show(ui, |ui| {
+                                    for warning in warnings {
+                                        ui.label(warning);
+                                    }
+                                });
+                        },
+                    );
                 }
             });
-        });
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::NONE
+                    .fill(Palette::for_theme(!ctx.style().visuals.dark_mode).canvas)
+                    .inner_margin(egui::Margin {
+                        left: 16,
+                        right: 16,
+                        top: 0,
+                        bottom: 12,
+                    }),
+            )
+            .show(ctx, |ui| {
+                ui.add_enabled_ui(!self.c.closing && !self.c.busy, |ui| {
+                    if self.settings_page {
+                        ui.add_enabled_ui(!self.background_blocked(), |ui| {
+                            egui::ScrollArea::vertical()
+                                .show(ui, |ui| self.settings(ui, ctx, frame));
+                        });
+                    } else {
+                        let p = Palette::from_ui(ui);
+                        egui::Frame::NONE
+                            .fill(p.surface)
+                            .stroke(egui::Stroke::new(1.0_f32, p.border))
+                            .corner_radius(12)
+                            .show(ui, |ui| self.table(ui));
+                    }
+                });
+            });
         if !dialog_at_start && self.dialog_open() {
             ctx.memory_mut(|m| {
                 if let Some(id) = m.focused() {
@@ -1666,11 +2051,12 @@ fn apply_runtime(ctx: &egui::Context, settings: &AppSettings, system_animations:
         _ => system_animations,
     };
     ctx.all_styles_mut(|s| {
+        presentation::style(s);
         s.animation_time = if animate { 0.12 } else { 0.0 };
         for (id, font) in &mut s.text_styles {
             font.size = match id {
-                egui::TextStyle::Heading => size + 9.0,
-                egui::TextStyle::Small => size - 1.0,
+                egui::TextStyle::Heading => size + 4.0,
+                egui::TextStyle::Small => size - 2.0,
                 _ => size,
             };
         }
@@ -1962,10 +2348,7 @@ mod tests {
                 frame(&mut app, &ctx, vec![]);
                 for rows in app.row_probes.windows(2) {
                     assert!(
-                        (rows[1].rect.top()
-                            - rows[0].rect.top()
-                            - (font as f32 + 20.0 + ctx.style().spacing.item_spacing.y))
-                            .abs()
+                        (rows[1].rect.top() - rows[0].rect.top() - (font as f32 + 25.0)).abs()
                             < 0.1
                     );
                 }
@@ -2240,6 +2623,208 @@ mod tests {
         production_frame(app, ctx, pointer(pos, button, true));
         production_frame(app, ctx, pointer(pos, button, false));
     }
+    #[test]
+    fn restoration_close_button_cancels_before_last_queued_write() {
+        use gpuroute::preferences::PreferenceStore;
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.mode = Mode::Live;
+        app.options.readonly_output = true;
+        production_frame(&mut app, &ctx, vec![]);
+        let keys: Vec<_> = app.c.apps[..2]
+            .iter()
+            .map(|a| a.target.identity())
+            .collect();
+        app.c
+            .start_batch(&keys, BatchAction::Assign(PreferenceMode::PowerSaving));
+        production_frame(&mut app, &ctx, vec![]);
+        let before = app.c.service.store.enumerate().unwrap();
+        assert_eq!(before.len(), 1);
+        production_frame(
+            &mut app,
+            &ctx,
+            pointer(egui::pos2(1196.0, 23.0), egui::PointerButton::Primary, true),
+        );
+        assert!(app.c.closing);
+        assert!(app.c.cancelled);
+        assert_eq!(app.c.service.store.enumerate().unwrap(), before);
+    }
+
+    #[test]
+    fn restoration_full_frame_layout_survives_language_theme_scale_extrema() {
+        for language in ["zh_CN", "en_US"] {
+            for theme in ["dark", "light"] {
+                for (scale, font) in [(80, 11), (80, 20), (150, 11), (150, 20)] {
+                    let ctx = egui::Context::default();
+                    let mut app = fixture();
+                    app.c.settings.language = language.into();
+                    app.c.settings.theme = theme.into();
+                    app.c.settings.ui_scale = scale;
+                    app.c.settings.font_size = font;
+                    app.apply_settings(&ctx);
+                    let size = egui::vec2(940.0, 600.0) / (scale as f32 / 100.0);
+                    for _ in 0..2 {
+                        app.header_probes.clear();
+                        let _ = ctx.run(
+                            egui::RawInput {
+                                screen_rect: Some(egui::Rect::from_min_size(
+                                    egui::Pos2::ZERO,
+                                    size,
+                                )),
+                                ..Default::default()
+                            },
+                            |ctx| app.update_frame(ctx, None),
+                        );
+                    }
+                    let tools: Vec<_> = (0..4)
+                        .map(|i| {
+                            ctx.data(|d| {
+                                d.get_temp::<egui::Rect>(egui::Id::new(("legacy-tool", i)))
+                            })
+                            .unwrap()
+                        })
+                        .collect();
+                    for tool in &tools {
+                        assert!(tool.right() <= size.x + 1.0);
+                        assert!(
+                            (tool.top() - tools[0].top()).abs() < 0.1,
+                            "tool wrapped off its original strip"
+                        );
+                    }
+                    assert!(app.header_probes.last().unwrap().right() < tools[0].left());
+                    assert_eq!(app.header_probes.len(), 3);
+                    for rect in &app.header_probes {
+                        assert!(
+                            rect.right() <= size.x + 1.0,
+                            "{language}/{theme}/{scale}/{font}: {rect:?}"
+                        );
+                    }
+                    assert!(
+                        !app.row_probes.is_empty(),
+                        "list was crowded out at {language}/{scale}/{font}"
+                    );
+                    for rows in app.row_probes.windows(2) {
+                        assert!(
+                            (rows[1].rect.top() - rows[0].rect.top() - (font as f32 + 25.0)).abs()
+                                < 0.1
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn restoration_settings_groups_keep_drafts_and_back_navigation() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.settings_page = true;
+        app.apply_settings(&ctx);
+        production_frame(&mut app, &ctx, vec![]);
+        let output = production_frame(&mut app, &ctx, vec![]);
+        let back = text_position(&output, "Back");
+        text_position(&output, "Language & appearance");
+        let mut draft = app.c.settings.clone();
+        draft.theme = "light".into();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), draft));
+        production_click(&mut app, &ctx, back, egui::PointerButton::Primary);
+        assert!(!app.settings_page);
+        assert_eq!(app.c.settings.theme, "system");
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
+                .unwrap()
+                .theme,
+            "light"
+        );
+        assert!(!app.c.busy);
+        production_frame(&mut app, &ctx, vec![]);
+        production_frame(&mut app, &ctx, vec![]);
+        let gear = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("legacy-tool", 3))))
+            .unwrap();
+        production_click(&mut app, &ctx, gear.center(), egui::PointerButton::Primary);
+        assert!(
+            app.settings_page,
+            "the original settings tool must remain reachable"
+        );
+    }
+
+    #[test]
+    fn restoration_settings_failed_save_preserves_the_editable_draft() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.settings_page = true;
+        app.c.config_failure = true;
+        let mut draft = app.c.settings.clone();
+        draft.theme = "light".into();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), draft));
+        let run = |app: &mut Application, events: Vec<egui::Event>| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1220.0, 2000.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_frame(ctx, None),
+            )
+        };
+        run(&mut app, vec![]);
+        let output = run(&mut app, vec![]);
+        text_position(&output, "Animation");
+        text_position(&output, "Hardware acceleration & rendering");
+        let save = text_position(&output, "Save & apply");
+        run(&mut app, pointer(save, egui::PointerButton::Primary, true));
+        run(&mut app, pointer(save, egui::PointerButton::Primary, false));
+        assert!(app.c.error.is_some());
+        assert_eq!(app.c.settings.theme, "system");
+        assert_eq!(
+            ctx.data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
+                .unwrap()
+                .theme,
+            "light"
+        );
+    }
+
+    #[test]
+    fn restoration_shell_has_integrated_search_and_original_palette() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.settings.theme = "dark".into();
+        app.apply_settings(&ctx);
+        production_frame(&mut app, &ctx, vec![]);
+        let output = production_frame(&mut app, &ctx, vec![]);
+        let search = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("legacy-search")))
+            .expect("search belongs to the integrated title bar");
+        assert!(search.top() < 46.0 && search.bottom() <= 46.0);
+        assert!((search.width() - 330.0).abs() < 1.0, "{search:?}");
+        assert_eq!(
+            ctx.style().visuals.panel_fill,
+            Color32::from_rgb(24, 24, 24)
+        );
+        assert!(!output.shapes.iter().any(|shape| matches!(&shape.shape,
+            egui::Shape::Text(t) if t.galley.job.text == "1.1.0 PREVIEW")));
+        let result = production_frame(
+            &mut app,
+            &ctx,
+            pointer(search.center(), egui::PointerButton::Primary, true),
+        );
+        assert!(!result.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .any(|c| matches!(c, egui::ViewportCommand::StartDrag)));
+        production_frame(
+            &mut app,
+            &ctx,
+            pointer(search.center(), egui::PointerButton::Primary, false),
+        );
+        production_frame(&mut app, &ctx, vec![egui::Event::Text("needle".into())]);
+        assert_eq!(app.c.search, "needle");
+    }
+
     #[test]
     fn production_menu_dismissal_and_dialog_keyboard_cannot_write_behind_overlay() {
         use gpuroute::preferences::PreferenceStore;

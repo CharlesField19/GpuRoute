@@ -193,6 +193,7 @@ pub fn run() -> Result<(), String> {
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1220.0, 760.0])
+            .with_decorations(false)
             .with_min_inner_size([940.0, 600.0]),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: egui_wgpu::WgpuConfiguration {
@@ -203,7 +204,7 @@ pub fn run() -> Result<(), String> {
         ..Default::default()
     };
     eframe::run_native(
-        "GpuRoute 1.1.0 Preview",
+        "GpuRoute",
         native,
         Box::new(move |cc| {
             Ok(Box::new(Application::new(
