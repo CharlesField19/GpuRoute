@@ -24,22 +24,22 @@
 ### Task 1: Single-GPU policy
 
 Files: `src/ui/controller.rs`, `src/ui/app.rs`; reuse `GpuAdapter` domain.
-- [ ] Add controller tests for zero/one/two distinct valid GPU IDs, duplicates, missing ID, software classification, preservation of old explicit preference.
-- [ ] Run tests red; implement `specific_gpus(&[GpuAdapter]) -> Vec<&GpuAdapter>` shared eligibility and use it in controller options/settings renderer.
-- [ ] Keep unavailable historical selection readable without offering it as a new single-card selection; no store writes on rendering. Run input regressions.
+- [x] Add controller tests for zero/one/two distinct valid GPU IDs, duplicates, incomplete IDs, software roles/names, preservation of old explicit preference.
+- [x] Run tests red; implement `specific_gpus(&[GpuAdapter]) -> Vec<&GpuAdapter>` shared eligibility and use it in controller options/settings renderer.
+- [x] Keep unavailable historical selection readable without offering it as a new single-card selection; no store writes on rendering. Run input regressions.
 
 ### Task 2: Quiet refined UI
 
 Files: `src/ui/app.rs`, `src/ui/presentation.rs`.
-- [ ] Add production-frame assertions: no warning drawer, no settings inventory/font/config/footer diagnostics; failures and restart messages remain.
-- [ ] Run red; remove ordinary diagnostic text, retain warning state and sanitized count in existing smoke evidence. Route actionable config diagnostics to concise error cue rather than filesystem/path dump.
-- [ ] Refine palette hierarchy, icon strokes, control radii, cards, GPU tints, table row/hover/focus, settings save area. Keep fixed five-column layout and no charts.
-- [ ] Run full tests, format and strict Clippy. Inspect dark/light actual screenshots before accepting visual implementation.
+- [x] Add full-height production-frame assertions: no warning drawer, no settings inventory/font/config/footer diagnostics; failures and restart messages remain.
+- [x] Run red; remove ordinary diagnostic text, retain warning state and sanitized count in existing smoke evidence. Route actionable config diagnostics to concise error cue rather than filesystem/path dump.
+- [x] Refine existing palette hierarchy, secondary contrast, monochrome placeholder icons, control radii, cards, GPU tints and table row/hover/selection. Preserve settings save layout, fixed five-column layout and no charts.
+- [x] Run full tests, format and strict Clippy. Inspect dark/light actual screenshots before accepting visual implementation.
 
 ### Task 3: Exact-build preview
 
 Files: `docs/ui-refinement-validation.md`; existing scripts.
-- [ ] Build unique 1.1.1 candidate. Recheck package identity, staged smoke and hardware/WARP 10 samples + idle limits.
-- [ ] Capture settings with mock inputs on both themes; verify no technical prose underneath controls.
-- [ ] Compile new uniquely located local Setup only after screenshots inspected; preserve existing trial package.
-- [ ] Record source commit, SHA256s, sizes, tests, residual unverified external gates and single-card Windows blank-selection limitation. Show real screenshots; no release.
+- [x] Build unique 1.1.1 candidate. Recheck package identity, staged smoke and hardware/WARP 10 samples + idle limits. Keep first WARP idle CPU failure and separate exact-build passing recheck; no blanket stable-performance claim.
+- [x] Capture settings with mock inputs on both themes; full-height production-frame test verifies no technical prose underneath controls.
+- [x] Compile new uniquely located local Setup only after screenshots inspected; preserve existing trial package.
+- [x] Record source commit, SHA256s, sizes, tests, residual unverified external gates and single-card Windows blank-selection limitation in `docs/ui-refinement-validation.md`. Inspect real r3 screenshots; compile/verify final local Setup; no release.
