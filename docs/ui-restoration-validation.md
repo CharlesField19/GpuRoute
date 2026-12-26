@@ -159,6 +159,28 @@ change; new r4 evidence is required before showing the updated preview.
   r3, not rerun for r4; r4 evidence above is limited to its full automated suite,
   packaged smoke and 5,000-row repeated renderer/idle checks.
 
+## User feedback r5 — remove idle footer text and compare v1.0.3
+
+Removed the persistent left capability and idle Ready/F5 text as explicitly
+requested. Busy progress, actual errors, scan warnings, safe-close messages and
+right-side renderer remain. No fonts/files removed. This intentionally supersedes
+the earlier requirement to keep a permanent footer capability label; backend
+Preview/ReadOnly/Live isolation is unchanged. Losing the visible mode cue is a
+known usability trade-off. New bilingual production-frame regression checks
+absence of idle labels and continued visibility of busy/error text.
+
+- SHA256: `EBE8F7F08E01D0D98FA71DE775E43804A0144B3F75F809797235BFCB2A38994B`.
+- 58 library + 41 binary tests passed; one existing diagnostic ignored. Format,
+  strict Clippy, release and staged/ZIP mock checks passed.
+- EXE 13,604,352 bytes; complete runtime 18,683,932 bytes.
+- Hardware/WARP ten 5,000-row samples each and separate idle checks passed;
+  private maxima 153,403,392 / 132,685,824 bytes, respectively, below 150 MiB.
+- Evidence: `artifacts/ui-restoration-r5-{tests,clippy,build}.log`,
+  `artifacts/ui-restoration-r5-ui/summary.json`. Native screenshot `hardware-0`
+  inspected, confirming blank idle left footer. No publication or live writes.
+- Detailed code-grounded legacy comparison, remaining UI/interaction gaps,
+  improvements and measurement limitations: [v1.0.3 comparison](ui-restoration-vs-1.0.3.md).
+
 All checks use mock stores / isolated preview. The original v1.1.0 exact-build
 evidence is historical and does not attest this build. No production preferences
 or configuration were written, no real apps launched, no installer executed,

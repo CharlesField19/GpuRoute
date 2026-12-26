@@ -1842,34 +1842,12 @@ impl Application {
                     );
                 } else {
                     ui.horizontal(|ui| {
-                        let mode = match self.c.mode {
-                            Mode::Preview => text(
-                                self.zh(),
-                                "演示预览 · 不改真实偏好",
-                                "Preview · No real writes",
-                            ),
-                            Mode::ReadOnly => text(
-                                self.zh(),
-                                "真实只读 · 禁止写入",
-                                "Read-only · Writes disabled",
-                            ),
-                            Mode::Live => text(
-                                self.zh(),
-                                "LIVE · 修改真实偏好",
-                                "LIVE · Writes real preferences",
-                            ),
-                        };
-                        ui.label(
-                            RichText::new(mode)
-                                .small()
-                                .color(if self.c.mode == Mode::Live {
-                                    Color32::LIGHT_RED
-                                } else {
-                                    CYAN
-                                }),
-                        );
-                        ui.add(egui::Label::new(RichText::new(&self.progress).small()).truncate())
+                        if self.c.busy {
+                            ui.add(
+                                egui::Label::new(RichText::new(&self.progress).small()).truncate(),
+                            )
                             .on_hover_text(&self.progress);
+                        }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.add(
                                 egui::Label::new(
@@ -2694,6 +2672,37 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn restoration_footer_omits_idle_mode_and_ready_text() {
+        for language in ["zh_CN", "en_US"] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.c.settings.language = language.into();
+            app.progress = if language == "zh_CN" {
+                "就绪 · F5 刷新"
+            } else {
+                "Ready · F5 refresh"
+            }
+            .into();
+            production_frame(&mut app, &ctx, vec![]);
+            let output = production_frame(&mut app, &ctx, vec![]);
+            for shape in &output.shapes {
+                if let egui::Shape::Text(t) = &shape.shape {
+                    let label = &t.galley.job.text;
+                    assert!(!label.contains("演示预览") && !label.contains("No real writes"));
+                    assert!(!label.contains("就绪") && !label.contains("Ready · F5"));
+                }
+            }
+            app.c.busy = true;
+            app.progress = "Task is running".into();
+            let output = production_frame(&mut app, &ctx, vec![]);
+            text_position(&output, "Task is running");
+            app.c.error = Some("Actual error remains visible".into());
+            let output = production_frame(&mut app, &ctx, vec![]);
+            text_position(&output, "Actual error remains visible");
         }
     }
 
