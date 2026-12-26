@@ -1,4 +1,4 @@
-GpuRoute 1.1.0 CANDIDATE - NOT ACCEPTED FOR RELEASE
+GpuRoute 1.1.1 LOCAL PREVIEW BUILD - NOT PUBLISHED
 
 GpuRoute.exe alone opens a safe mock preview, not your real application list.
 For real discovery without modification: GpuRoute.exe --read-only
@@ -16,4 +16,6 @@ No Python, Qt, WebView2 or downloaded runtime is bundled. OS/driver DLLs are
 loaded from Windows. The candidate links its MSVC CRT statically; no loose
 VC runtime DLL is shipped or directly imported. Clean Windows 10/11 prerequisite validation is still open;
 this is not a promise that no non-OS prerequisite will be required.
-Acceptance status and limitations: docs/rust-1.1.0-acceptance.md in the source.
+UI restoration checks: docs/ui-restoration-validation.md in the source.
+Installer fresh/upgrade/uninstall lifecycle is NOT validated. Back up existing
+configuration before trying this local setup; it retains the existing install identity.

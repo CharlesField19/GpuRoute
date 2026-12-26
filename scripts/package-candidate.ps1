@@ -1,14 +1,14 @@
 param(
     [string]$Exe = "$PSScriptRoot\..\target\release\GpuRoute.exe",
     [Parameter(Mandatory)][string]$Output,
-    [string]$Version = '1.1.0',
+    [string]$Version = '1.1.1',
     [ValidateSet('hardware','software')][string]$SmokeBackend = 'hardware'
 )
 . "$PSScriptRoot\candidate-common.ps1"
 . "$PSScriptRoot\candidate-identity.ps1"
-if ($Version -ne '1.1.0') { throw 'Candidate metadata must be reviewed for a new version' }
+if ($Version -notin @('1.1.0','1.1.1')) { throw 'Candidate metadata must be reviewed for a new version' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-$pe = & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $Exe
+$pe = & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $Exe -Version $Version
 if (@($pe.direct_import_dlls | Where-Object { $_ -match '^(VCRUNTIME|MSVCP)\d+.*\.dll$' }).Count) { throw 'Candidate directly depends on an unbundled VC runtime; static CRT build required' }
 $info = (Get-Item -LiteralPath $Exe).VersionInfo
 if ($info.FileVersion -ne "$Version.0" -or $info.ProductVersion -ne $Version -or $info.ProductName -ne 'GpuRoute') { throw 'PE version identity mismatch' }

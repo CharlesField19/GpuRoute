@@ -348,7 +348,9 @@ pub fn config_path(appdata: &Path, override_dir: Option<&Path>, mode: ConfigMode
         return directory.join("settings.json");
     }
     let directory = match mode {
-        ConfigMode::Preview => appdata.join("GpuRoute-preview").join("1.1.0"),
+        ConfigMode::Preview => appdata
+            .join("GpuRoute-preview")
+            .join(env!("CARGO_PKG_VERSION")),
         ConfigMode::Live => appdata.join("GpuRoute"),
     };
     directory.join("settings.json")
@@ -683,7 +685,9 @@ mod tests {
         let root = Path::new("isolated-appdata");
         assert_eq!(
             config_path(root, None, ConfigMode::default()),
-            root.join("GpuRoute-preview/1.1.0/settings.json")
+            root.join("GpuRoute-preview")
+                .join(env!("CARGO_PKG_VERSION"))
+                .join("settings.json")
         );
         assert_eq!(
             config_path(root, None, ConfigMode::Live),

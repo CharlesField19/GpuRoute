@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$ExpectedHash,
     [Parameter(Mandatory)][string]$RuntimeDirectory,
     [Parameter(Mandatory)][string]$Output,
-    [ValidateRange(10, 100)][int]$Samples = 10
+    [ValidateRange(10, 100)][int]$Samples = 10,
+    [ValidateSet('1.1.0','1.1.1')][string]$Version = '1.1.0'
 )
 . "$PSScriptRoot\candidate-common.ps1"
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
@@ -37,7 +38,7 @@ foreach ($backend in @('hardware', 'software')) {
         $clock = [Diagnostics.Stopwatch]::StartNew()
         Wait-CandidateProcess (Start-Process -FilePath $Exe -ArgumentList $arguments -PassThru)
         $clock.Stop()
-        $result = Read-CandidateSmoke $directory 5000 $backend
+        $result = Read-CandidateSmoke $directory 5000 $backend $Version
         $records += [PSCustomObject]@{ backend = $backend; sample = $i; language = $language; theme = $theme; sha256 = $ExpectedHash; process_to_clean_exit_ms = $clock.Elapsed.TotalMilliseconds; result = $result }
     }
     $directory = Join-Path $Output "$backend-idle"
@@ -49,7 +50,7 @@ foreach ($backend in @('hardware', 'software')) {
         Start-Sleep -Seconds 5
         $p.Refresh()
         if ($p.HasExited) { throw 'Exited before idle observation' }
-        $state = Read-CandidateSmoke $directory 5000 $backend
+        $state = Read-CandidateSmoke $directory 5000 $backend $Version
         if ($p.Path -ne $Exe) { throw 'Wrong observed executable' }
         $before = $p.TotalProcessorTime.TotalMilliseconds
         $clock = [Diagnostics.Stopwatch]::StartNew()

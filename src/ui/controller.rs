@@ -563,7 +563,7 @@ pub fn demo_rows(count: usize, malformed: bool) -> Vec<AppEntry> {
             };
             let mut app = AppEntry::new(format!("{i:05} · {name}"), AppTarget::FilePath(path));
             app.publisher = "Preview publisher".into();
-            app.version = "1.1.0".into();
+            app.version = env!("CARGO_PKG_VERSION").into();
             app.size_mb = (i % 3000) as f64;
             app.is_running = i % 13 == 0;
             app.preference = Preference::parse(match i % 5 {

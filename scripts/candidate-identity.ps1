@@ -67,35 +67,40 @@ function Assert-CandidateZip([string]$Zip, $Files) {
 }
 function Get-CandidateCompilerHash { 'F02FA0E5F237B47D7ED1EDAE9B991866EC94FE02AF61EB6A73E94F92FE8E0604' }
 function Get-CandidateInstallerScript { (Resolve-Path -LiteralPath "$PSScriptRoot\..\installer\GpuRoute.iss").Path }
-function Get-CandidateInstallerArguments([string]$PackageDirectory) {
+function Get-CandidateInstallerArguments([string]$PackageDirectory, [string]$Version = '1.1.0') {
+    if ($Version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed installer version' }
     $root=(Resolve-Path -LiteralPath $PackageDirectory).Path
     $runtime=Join-Path $root 'GpuRoute'
     $script=Get-CandidateInstallerScript
-    @("/DRuntimeSource=`"$runtime`"", "/O`"$root`"", '/DAppVersion=1.1.0', '/DOutputBaseFilename=GpuRoute-v1.1.0-Setup', "`"$script`"")
+    @("/DRuntimeSource=`"$runtime`"", "/O`"$root`"", "/DAppVersion=$Version", "/DOutputBaseFilename=GpuRoute-v$Version-Setup", "`"$script`"")
 }
 function Assert-InstallerCompile([string]$PackageDirectory, $Manifest, $Tools) {
+    $version=[string]$Manifest.version
+    if ($version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed package version' }
     $record=Get-Content -LiteralPath (Join-Path $PackageDirectory 'installer-compile.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-CandidateHash (Join-Path $PackageDirectory 'manifest.json') $record.runtime_manifest_sha256
     Assert-RuntimeManifest $record.runtime_files $Manifest.runtime_files
-    Assert-CandidateHash (Join-Path $PackageDirectory 'GpuRoute-v1.1.0-Setup.exe') $record.installer_sha256
-    $expectedArgs=(Get-CandidateInstallerArguments $PackageDirectory) -join ' '
+    Assert-CandidateHash (Join-Path $PackageDirectory "GpuRoute-v$version-Setup.exe") $record.installer_sha256
+    $expectedArgs=(Get-CandidateInstallerArguments $PackageDirectory $version) -join ' '
     $expectedCompiler=Get-CandidateCompilerHash
     if ($record.schema_version -ne 1 -or $record.exit_code -ne 0 -or $record.staged_exe_sha256 -ne $Manifest.sha256 -or $record.invocation -cne $expectedArgs) { throw 'Installer compile identity/invocation mismatch' }
     if ($record.compiler_sha256 -cne $expectedCompiler -or $Tools.inno.compiler_sha256 -cne $expectedCompiler -or $Tools.inno.sha256 -cne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Installer compiler provenance mismatch' }
     Assert-CandidateHash (Get-CandidateInstallerScript) $record.script_sha256
-    if ((Get-Item -LiteralPath (Join-Path $PackageDirectory 'GpuRoute-v1.1.0-Setup.exe')).Length -ne $record.installer_bytes) { throw 'Installer size mismatch' }
+    if ((Get-Item -LiteralPath (Join-Path $PackageDirectory "GpuRoute-v$version-Setup.exe")).Length -ne $record.installer_bytes) { throw 'Installer size mismatch' }
     $record
 }
 function Assert-PackageIdentity([string]$PackageDirectory, $Ui, $Tools) {
     $manifest=Get-Content -LiteralPath (Join-Path $PackageDirectory 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $version=[string]$manifest.version
+    if ($version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed package version' }
     if ($Ui.sha256 -ne $manifest.sha256 -or $Ui.runtime_bytes -ne $manifest.runtime_bytes) { throw 'UI/package build mismatch' }
     Assert-RuntimeManifest $Ui.runtime_files $manifest.runtime_files
     Assert-RuntimeManifest (Get-RuntimeIdentity (Join-Path $PackageDirectory 'GpuRoute')) $manifest.runtime_files
     $sum=($manifest.runtime_files | Measure-Object bytes -Sum).Sum
     if ($sum -ne $manifest.runtime_bytes -or $sum -gt 20MB) { throw 'Runtime sum mismatch' }
     Assert-CandidateHash (Join-Path $PackageDirectory 'GpuRoute\GpuRoute.exe') $Ui.sha256
-    Assert-CandidateHash (Join-Path $PackageDirectory 'GpuRoute-v1.1.0-win64.exe') $Ui.sha256
-    Assert-CandidateZip (Join-Path $PackageDirectory 'GpuRoute-v1.1.0-win64-portable.zip') $manifest.runtime_files
+    Assert-CandidateHash (Join-Path $PackageDirectory "GpuRoute-v$version-win64.exe") $Ui.sha256
+    Assert-CandidateZip (Join-Path $PackageDirectory "GpuRoute-v$version-win64-portable.zip") $manifest.runtime_files
     $null=Assert-InstallerCompile $PackageDirectory $manifest $Tools
     $manifest
 }

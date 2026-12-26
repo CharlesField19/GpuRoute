@@ -12,12 +12,16 @@ $manifestPath=Join-Path $PackageDirectory 'manifest.json'
 $manifestHash=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash
 $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-RuntimeManifest (Get-RuntimeIdentity $runtime) $manifest.runtime_files
-$installer=Join-Path $PackageDirectory 'GpuRoute-v1.1.0-Setup.exe'
+$version=[string]$manifest.version
+if ($version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed package version' }
+$exeInfo=(Get-Item -LiteralPath (Join-Path $runtime 'GpuRoute.exe')).VersionInfo
+if ($exeInfo.ProductVersion -ne $version -or $exeInfo.FileVersion -ne "$version.0") { throw 'Installer/runtime version mismatch' }
+$installer=Join-Path $PackageDirectory "GpuRoute-v$version-Setup.exe"
 $recordPath=Join-Path $PackageDirectory 'installer-compile.json'
 if ((Test-Path -LiteralPath $installer) -or (Test-Path -LiteralPath $recordPath)) { throw 'Installer/compile evidence already exists' }
 $scriptPath=Get-CandidateInstallerScript
 $scriptHash=(Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash
-$arguments=Get-CandidateInstallerArguments $PackageDirectory
+$arguments=Get-CandidateInstallerArguments $PackageDirectory $version
 $clock=[Diagnostics.Stopwatch]::StartNew()
 Wait-CandidateProcess (Start-Process -FilePath $Compiler -ArgumentList $arguments -RedirectStandardOutput (Join-Path $PackageDirectory 'installer-stdout.log') -RedirectStandardError (Join-Path $PackageDirectory 'installer-stderr.log') -PassThru) 120000
 $clock.Stop()

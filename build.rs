@@ -13,7 +13,7 @@ fn main() {
         );
         assert_eq!(
             env!("CARGO_PKG_VERSION"),
-            "1.1.0",
+            "1.1.1",
             "Update PE resources with package version"
         );
         embed_resource::compile("assets/gpuroute.rc", embed_resource::NONE)

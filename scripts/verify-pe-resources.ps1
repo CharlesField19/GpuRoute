@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Exe,
-    [string]$Icon = "$PSScriptRoot\..\assets\icon.ico"
+    [string]$Icon = "$PSScriptRoot\..\assets\icon.ico",
+    [ValidateSet('1.1.0','1.1.1')][string]$Version = '1.1.0'
 )
 $ErrorActionPreference = 'Stop'
 $data = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Exe).Path)
@@ -53,7 +54,7 @@ for ($i = 0; $i -lt $count; $i++) {
     if ($hash -notin $images) { throw 'PE icon image does not match existing product ICO' }
 }
 $info = (Get-Item -LiteralPath $Exe).VersionInfo
-if ($info.FileVersion -ne '1.1.0.0' -or $info.ProductVersion -ne '1.1.0' -or $info.ProductName -ne 'GpuRoute') { throw 'PE version mismatch' }
+if ($info.FileVersion -ne "$Version.0" -or $info.ProductVersion -ne $Version -or $info.ProductName -ne 'GpuRoute') { throw 'PE version mismatch' }
 $imports = @()
 $importRva = U32 ($pe + 24 + 112 + 8)
 if ($importRva) {
