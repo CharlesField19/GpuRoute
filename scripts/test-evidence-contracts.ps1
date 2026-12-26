@@ -16,20 +16,21 @@ function Fixture([string]$Name) {
     $manifest=[PSCustomObject]@{sha256=$hash;runtime_files=@($files);runtime_bytes=($files|Measure-Object bytes -Sum).Sum}
     $manifest|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$root\manifest.json" -Encoding UTF8
     'synthetic installer, never executed'|Set-Content -LiteralPath "$root\GpuRoute-v1.1.0-Setup.exe"
-    $compile=@{schema_version=1;runtime_manifest_sha256=(Get-FileHash -LiteralPath "$root\manifest.json" -Algorithm SHA256).Hash;runtime_files=@($files);staged_exe_sha256=$hash;compiler_sha256=('A'*64);script_sha256=('B'*64);invocation='/DRuntimeSource="C:\fixture\GpuRoute" /O"C:\fixture" /DAppVersion=1.1.0 /DOutputBaseFilename=GpuRoute-v1.1.0-Setup "C:\fixture\installer\GpuRoute.iss"';exit_code=0;installer_sha256=(Get-FileHash -LiteralPath "$root\GpuRoute-v1.1.0-Setup.exe" -Algorithm SHA256).Hash;installer_bytes=(Get-Item -LiteralPath "$root\GpuRoute-v1.1.0-Setup.exe").Length}
+    $compile=@{schema_version=1;runtime_manifest_sha256=(Get-FileHash -LiteralPath "$root\manifest.json" -Algorithm SHA256).Hash;runtime_files=@($files);staged_exe_sha256=$hash;compiler_sha256=(Get-CandidateCompilerHash);script_sha256=(Get-FileHash -LiteralPath (Get-CandidateInstallerScript) -Algorithm SHA256).Hash;invocation=((Get-CandidateInstallerArguments $root) -join ' ');exit_code=0;installer_sha256=(Get-FileHash -LiteralPath "$root\GpuRoute-v1.1.0-Setup.exe" -Algorithm SHA256).Hash;installer_bytes=(Get-Item -LiteralPath "$root\GpuRoute-v1.1.0-Setup.exe").Length}
     $compile|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$root\installer-compile.json" -Encoding UTF8
-    [PSCustomObject]@{root=$root;ui=$manifest;compile=(Get-Content -LiteralPath "$root\installer-compile.json" -Raw -Encoding UTF8 | ConvertFrom-Json)}
+    [PSCustomObject]@{root=$root;ui=$manifest;tools=@{inno=@{compiler_sha256=(Get-CandidateCompilerHash);sha256='A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C'}};compile=(Get-Content -LiteralPath "$root\installer-compile.json" -Raw -Encoding UTF8 | ConvertFrom-Json)}
 }
 function Negative([string]$Name,[scriptblock]$Mutate) {
     $f=Fixture $Name; & $Mutate $f
     $rejected=$false
-    try {$null=Assert-PackageIdentity $f.root $f.ui} catch {$rejected=$true}
+    try {$null=Assert-PackageIdentity $f.root $f.ui $f.tools} catch {$rejected=$true; $expectedError=$_.Exception.Message}
     if (-not $rejected) {throw "Mixed/unsafe evidence accepted: $Name"}
     # The public export path must fail before writing any report, too.
     $f.ui|Add-Member -NotePropertyName samples_per_backend -NotePropertyValue 10
     $f.ui|ConvertTo-Json -Depth 8|Set-Content -LiteralPath "$($f.root)\ui.json" -Encoding UTF8
     $report=Join-Path $f.root 'must-not-exist.json'
-    try { & "$PSScriptRoot\export-acceptance-evidence.ps1" -UiSummary "$($f.root)\ui.json" -PackageDirectory $f.root -Contracts unused -ToolProvenance unused -Output $report | Out-Null } catch { }
+    $f.tools|ConvertTo-Json -Depth 4|Set-Content -LiteralPath "$($f.root)\tools.json" -Encoding UTF8
+    try { & "$PSScriptRoot\export-acceptance-evidence.ps1" -UiSummary "$($f.root)\ui.json" -PackageDirectory $f.root -Contracts unused -ToolProvenance "$($f.root)\tools.json" -Output $report | Out-Null } catch { if ($_.Exception.Message -ne $expectedError) { throw } }
     if (Test-Path -LiteralPath $report) {throw "Fail-closed export wrote report: $Name"}
     $script:checks += $Name
 }
@@ -38,7 +39,7 @@ function Edit-Zip($Fixture,[scriptblock]$Edit) {
     $zip=[IO.Compression.ZipFile]::Open("$($Fixture.root)\GpuRoute-v1.1.0-win64-portable.zip",[IO.Compression.ZipArchiveMode]::Update)
     try {& $Edit $zip} finally {$zip.Dispose()}
 }
-$positive=Fixture 'positive'; $null=Assert-PackageIdentity $positive.root $positive.ui
+$positive=Fixture 'positive'; $null=Assert-PackageIdentity $positive.root $positive.ui $positive.tools
 $raw=Get-Content -LiteralPath "$PSScriptRoot\..\installer\GpuRoute.iss" -Raw
 $declaration=[regex]::Match($raw,'(?m)^AppId=(.+)\r?$').Groups[1].Value.TrimEnd("`r")
 $effective=Get-LegacyInstallerIdentity $declaration
@@ -63,6 +64,11 @@ Negative 'stale-compile-runtime' {param($f) $f.compile.runtime_files[0].sha256='
 Negative 'failed-compiler-result' {param($f) $f.compile.exit_code=7; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
 Negative 'stale-compile-exe' {param($f) $f.compile.staged_exe_sha256='0'*64; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
 Negative 'bad-compiler-invocation' {param($f) $f.compile.invocation='ISCC other.iss'; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
-Negative 'invocation-mixed-runtime-directory' {param($f) $f.compile.invocation=$f.compile.invocation.Replace('C:\fixture\GpuRoute','C:\other\GpuRoute'); $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
+Negative 'invocation-mixed-runtime-directory' {param($f) $f.compile.invocation=$f.compile.invocation.Replace("$($f.root)\GpuRoute",'C:\other\GpuRoute'); $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
+Negative 'both-invocation-roots-swapped' {param($f) $f.compile.invocation=$f.compile.invocation.Replace($f.root,$positive.root); $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
+Negative 'invocation-script-path-swapped' {param($f) $f.compile.invocation=$f.compile.invocation.Replace((Get-CandidateInstallerScript),'C:\other\installer\GpuRoute.iss'); $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
+Negative 'script-hash-swapped' {param($f) $f.compile.script_sha256='B'*64; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
+Negative 'supplied-compiler-provenance-swapped' {param($f) $f.tools.inno.compiler_sha256='A'*64}
+Negative 'compiler-and-provenance-swapped-together' {param($f) $f.tools.inno.compiler_sha256='A'*64; $f.compile.compiler_sha256=$f.tools.inno.compiler_sha256; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
 [PSCustomObject]@{status='PASS_SYNTHETIC_ONLY';negative_cases=$checks;positive='Complete runtime/ZIP/standalone/installer correlation';effective_appid=$effective;uninstall_key=($effective+'_is1');scope='No product install or synthetic acceptance claim'}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath "$Output\contracts.json" -Encoding UTF8
 Write-Output "PASS same-build/effective-AppId contracts: $($checks.Count) negatives"

@@ -119,6 +119,7 @@ pub struct Controller {
     pub config_failure: bool,
     pub error: Option<String>,
     pub warnings: Vec<String>,
+    pub operation_warnings: Vec<String>,
     pub job_id: u64,
     pub busy: bool,
     pub cancelled: bool,
@@ -147,6 +148,7 @@ impl Controller {
             config_failure: false,
             error: None,
             warnings: vec![],
+            operation_warnings: vec![],
             job_id: 0,
             busy: false,
             cancelled: false,
@@ -312,7 +314,7 @@ impl Controller {
         self.busy = true;
         self.cancelled = false;
         self.error = None;
-        self.warnings.clear();
+        self.operation_warnings.clear();
         self.batch = Some(Batch {
             pending,
             action,
@@ -344,8 +346,8 @@ impl Controller {
             match result {
                 Err(error) => {
                     batch.failed += 1;
-                    if self.warnings.len() < 256 {
-                        self.warnings
+                    if self.operation_warnings.len() < 256 {
+                        self.operation_warnings
                             .push(format!("{}: {error}", app.target.storage_name()));
                     }
                 }
@@ -399,7 +401,7 @@ impl Controller {
         let report = self.service.cleanup_missing(&mut candidates, classify);
         remaining.extend(candidates);
         self.apps = remaining;
-        self.warnings = report
+        self.operation_warnings = report
             .failed
             .iter()
             .take(256)
@@ -618,7 +620,7 @@ mod tests {
         }
         assert_eq!(c.filter_count, filters + 1);
         assert_eq!(c.apps[400], before);
-        assert_eq!(c.warnings.len(), 1);
+        assert_eq!(c.operation_warnings.len(), 1);
         assert!(c.error.is_some());
         assert_eq!(
             c.apps
@@ -659,7 +661,7 @@ mod tests {
         assert_eq!(c.apps, vec![failed]);
         assert_eq!(c.filter_count, filters + 1);
         assert_eq!(c.selected, [keys[100].clone()].into_iter().collect());
-        assert_eq!(c.warnings.len(), 1);
+        assert_eq!(c.operation_warnings.len(), 1);
     }
     #[test]
     fn stale_cancel_error_preserve_apps() {
@@ -781,7 +783,7 @@ mod tests {
             .find(|a| a.target.identity() == before.target.identity())
             .unwrap();
         assert_eq!(failed.preference, before.preference);
-        assert_eq!(c.warnings.len(), 1);
+        assert_eq!(c.operation_warnings.len(), 1);
         assert!(c.error.is_some());
     }
     #[test]

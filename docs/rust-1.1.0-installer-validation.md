@@ -82,6 +82,11 @@ inventory equals that manifest, and `installer-compile.json` binds the exact
 runtime manifest, compiler hash/invocation/success and installer result hash/size.
 The compiler record retains the absolute arguments under ignored artifacts; the
 tracked export replaces machine-local paths with explicit package-role placeholders.
+Before sanitizing, the verifier requires the exact resolved runtime and output
+paths for the directory under test, the repository installer script path and
+its current bytes, and the pinned compiler hash in both the compile record and
+retained Inno provenance. If the package is moved, recompile into a new output
+directory; do not edit invocation paths in an existing compile record.
 Always compile with the wrapper above; an independently hashed old installer is
 not evidence for a newly tested build. These records prove engineering build
 correlation, not artifact signing or native installer lifecycle acceptance.

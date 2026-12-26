@@ -170,8 +170,10 @@ pub fn run() -> Result<(), String> {
     let software = options.software || !settings.hardware_accel;
     let selected = settings.render_gpu.clone();
     let controller = Controller::new(options.mode, settings, config);
-    let mut setup = egui_wgpu::WgpuSetupCreateNew::default();
-    setup.instance_descriptor.backends = wgpu::Backends::DX12;
+    let mut setup = egui_wgpu::WgpuSetupCreateNew {
+        instance_descriptor: crate::platform::renderer::instance_descriptor(),
+        ..Default::default()
+    };
     let default_descriptor = setup.device_descriptor.clone();
     setup.device_descriptor = Arc::new(move |adapter| {
         let mut d = default_descriptor(adapter);
@@ -182,35 +184,11 @@ pub fn run() -> Result<(), String> {
         d
     });
     setup.native_adapter_selector = Some(Arc::new(move |adapters, surface| {
-        let compatible: Vec<_> = adapters
-            .iter()
-            .filter(|a| {
-                let i = a.get_info();
-                (i.device_type == wgpu::DeviceType::Cpu) == software
-                    && surface.is_none_or(|s| a.is_surface_supported(s))
-            })
-            .collect();
-        if software || selected == "auto" {
-            return compatible.first().map(|a| (*a).clone()).ok_or_else(|| {
-                format!(
-                    "No compatible {} adapter",
-                    if software { "CPU/WARP" } else { "hardware" }
-                )
-            });
-        }
-        // Validate the full routing ID against actual native metadata, not just vendor/device.
-        let mut context = gpuroute::scanner::ScanContext::new(Default::default());
-        let gpus =
-            gpuroute::windows::system::enumerate_gpus(&mut context).map_err(|e| e.to_string())?;
-        let gpu = requested_renderer(&gpus, &selected)?;
-        let matches = compatible.into_iter().filter_map(|adapter| {
-            let (luid, desktop) =
-                crate::platform::renderer::dx12_identity(adapter, &gpu.adapter_id)?;
-            Some((adapter, luid, desktop))
-        });
-        crate::platform::renderer::unique_adapter(matches)
-            .cloned()
-            .map_err(|reason| format!("Rendering GPU {selected} cannot be selected: {reason}"))
+        crate::platform::renderer::select_renderer(adapters, surface, software, &selected).map_err(|error| {
+            if software || selected == "auto" { error } else {
+                format!("{error}. No fallback was made. Restart with the same mode and --software for temporary WARP recovery, then explicitly save Auto or another supported GPU in Settings.")
+            }
+        })
     }));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -234,13 +212,6 @@ pub fn run() -> Result<(), String> {
         }),
     )
     .map_err(|e| e.to_string())
-}
-
-pub(super) fn requested_renderer<'a>(
-    gpus: &'a [gpuroute::domain::GpuAdapter],
-    selected: &str,
-) -> Result<&'a gpuroute::domain::GpuAdapter, String> {
-    gpus.iter().find(|g|g.adapter_id.eq_ignore_ascii_case(selected)).ok_or_else(||format!("Requested rendering GPU unavailable: {selected}. Edit preview settings or select auto; no silent fallback."))
 }
 
 #[cfg(test)]

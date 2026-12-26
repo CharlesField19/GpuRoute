@@ -63,9 +63,13 @@ foreach ($backend in @('hardware', 'software')) {
         $cpu = 100 * ($p.TotalProcessorTime.TotalMilliseconds - $before) / $clock.Elapsed.TotalMilliseconds
         $modules = @($p.Modules | ForEach-Object {
             $origin = 'external-review-required'
+            $path = $_.FileName
             if ($_.FileName.StartsWith($runtime + '\', [StringComparison]::OrdinalIgnoreCase)) { $origin = 'bundled-runtime' }
             elseif ($_.FileName.StartsWith($env:WINDIR + '\', [StringComparison]::OrdinalIgnoreCase)) { $origin = 'Windows-or-driver-store' }
-            [PSCustomObject]@{ name = $_.ModuleName; path = $_.FileName; origin = $origin }
+            if ($origin -eq 'bundled-runtime') { $path = '<same-package-runtime>\' + $_.ModuleName }
+            elseif ($origin -eq 'Windows-or-driver-store') { $path = '<Windows-or-driver-store>\' + $_.ModuleName }
+            else { $path = '<external-review-required>\' + $_.ModuleName }
+            [PSCustomObject]@{ name = $_.ModuleName; path = $path; origin = $origin }
         })
         $gpu = @(); $gpuError = $null
         try {

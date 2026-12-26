@@ -51,6 +51,8 @@ struct RowProbe {
     clip: egui::Rect,
     gpu: egui::Rect,
     inherited: egui::Rect,
+    combo: Option<egui::Response>,
+    popup_power: Option<egui::Pos2>,
 }
 
 pub struct Application {
@@ -91,6 +93,7 @@ pub struct Application {
     exit_ready: bool,
     last_search_text: String,
     context: Option<ContextSnapshot>,
+    modal_gesture: bool,
     renderer_gpus: Option<Vec<GpuAdapter>>,
     #[cfg(test)]
     row_probes: Vec<RowProbe>,
@@ -202,6 +205,7 @@ impl Application {
             exit_ready: false,
             last_search_text: String::new(),
             context: None,
+            modal_gesture: false,
             renderer_gpus: None,
             #[cfg(test)]
             row_probes: Vec::new(),
@@ -360,6 +364,12 @@ impl Application {
             }
         }
     }
+    fn dialog_open(&self) -> bool {
+        self.confirm_cleanup || self.confirm_delete.is_some()
+    }
+    fn background_blocked(&self) -> bool {
+        self.modal_gesture || self.context.is_some() || self.dialog_open()
+    }
     fn header(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
         let writable = self.c.mode.writable() && !self.c.busy && !self.c.closing;
@@ -369,6 +379,9 @@ impl Application {
             && !self.confirm_cleanup
             && self.confirm_delete.is_none();
         egui::TopBottomPanel::top("header").show(ctx, |ui| {
+            if self.background_blocked() {
+                ui.disable();
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.heading("GpuRoute");
@@ -517,7 +530,20 @@ impl Application {
                     {
                         self.start_scan(ctx)
                     }
-                    if self.c.busy && ui.button(text(zh, "取消任务", "Cancel task")).clicked() {
+                    if self.c.busy && {
+                        let cancel = ui
+                            .push_id("cancel-task", |ui| {
+                                ui.button(text(zh, "取消任务", "Cancel task"))
+                            })
+                            .inner;
+                        cancel.clicked()
+                            || (self.c.batch.is_some()
+                                && cancel.is_pointer_button_down_on()
+                                && ui.input(|i| i.pointer.primary_down()))
+                    } {
+                        // The Cancel button disappears when the batch ends. Own
+                        // the matching release instead of giving it to its neighbor.
+                        self.modal_gesture |= ui.input(|i| i.pointer.any_down());
                         self.c.cancelled = true;
                         if let Some(job) = &self.job {
                             job.cancel.cancel()
@@ -663,12 +689,24 @@ impl Application {
         let mut actions = Vec::new();
         let mut deletes = Vec::new();
         let mut native_action = None;
-        let mut scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        let mut scroll = egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .enable_scrolling(!self.background_blocked());
         if let Some(row) = self.scroll_to.take() {
             scroll = scroll
                 .vertical_scroll_offset(row as f32 * (row_height + ui.spacing().item_spacing.y));
         }
+        #[cfg(test)]
+        if let Some(offset) = ui
+            .ctx()
+            .data(|d| d.get_temp::<f32>(egui::Id::new("test-list-offset")))
+        {
+            scroll = scroll.vertical_scroll_offset(offset);
+        }
         scroll.show_rows(ui, row_height, self.c.visible.len(), |ui, range| {
+            if self.background_blocked() {
+                ui.disable();
+            }
             for row in range {
                 let index = self.c.visible[row];
                 let app = &self.c.apps[index];
@@ -733,6 +771,8 @@ impl Application {
                     clip: ui.clip_rect().intersect(cell(2)),
                     gpu: cell(2),
                     inherited: ui.clip_rect(),
+                    combo: None,
+                    popup_power: None,
                 });
                 let old = app.preference.mode.clone();
                 let label = self.c.mode_label(&old, zh);
@@ -753,20 +793,21 @@ impl Application {
                     // retain their own input. Do not disable controls just
                     // because the mouse is elsewhere during keyboard navigation.
                     let inside = ui.input(|i| {
-                        !i.events
-                            .iter()
-                            .any(|e| matches!(e, egui::Event::PointerButton { .. }))
-                            || i.pointer
-                                .interact_pos()
-                                .is_none_or(|p| table_clip.contains(p))
-                    }) || ui.memory(|m| m.any_popup_open());
+                        i.events.iter().all(|event| match event {
+                            egui::Event::PointerButton { pos, .. } => table_clip.contains(*pos),
+                            _ => true,
+                        })
+                    });
                     ui.add_enabled_ui(
                         inside && self.c.mode.writable() && !self.c.busy && !self.c.closing,
                         |ui| {
-                            egui::ComboBox::from_id_salt((&key, "gpu"))
+                            let _combo = egui::ComboBox::from_id_salt((&key, "gpu"))
                                 .width(cell(2).width() - 8.0)
                                 .selected_text(label)
                                 .show_ui(ui, |ui| {
+                                    if self.background_blocked() || self.c.busy || self.c.closing {
+                                        ui.disable();
+                                    }
                                     if let PreferenceMode::Specific(id) = &old {
                                         if !self
                                             .c
@@ -784,13 +825,25 @@ impl Application {
                                         }
                                     }
                                     for (_, option) in &options {
-                                        ui.selectable_value(
+                                        let _response = ui.selectable_value(
                                             &mut mode,
                                             option.clone(),
                                             self.c.mode_label(option, zh),
                                         );
+                                        #[cfg(test)]
+                                        if *option == PreferenceMode::PowerSaving {
+                                            let point = _response.rect.center();
+                                            if ui.clip_rect().contains(point) {
+                                                self.row_probes.last_mut().unwrap().popup_power =
+                                                    Some(point);
+                                            }
+                                        }
                                     }
                                 });
+                            #[cfg(test)]
+                            {
+                                self.row_probes.last_mut().unwrap().combo = Some(_combo.response);
+                            }
                         },
                     );
                 });
@@ -955,8 +1008,11 @@ impl Application {
                 .map(|t| t.elapsed().as_secs_f64() * 1000.0);
         }
     }
-    fn settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+    fn settings(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
         let zh = self.zh();
+        if self.options.software && self.c.settings.render_gpu != "auto" {
+            ui.label(text(zh, "当前仅临时使用 WARP；保存前不会更改所选显卡。", "Temporary WARP session; the saved GPU is unchanged unless you save a new selection."));
+        }
         if self.renderer_gpus.is_none() {
             let mut scan = gpuroute::scanner::ScanContext::new(Default::default());
             self.renderer_gpus = Some(match gpuroute::windows::system::enumerate_gpus(&mut scan) {
@@ -1131,7 +1187,7 @@ impl Application {
         ui.add_space(10.0);
         ui.horizontal(|ui| {
             if ui.button(text(zh, "保存并应用", "Save & apply")).clicked() {
-                self.persist_settings(candidate.clone(), ctx);
+                self.persist_settings(candidate.clone(), ctx, frame);
                 candidate = self.c.settings.clone();
             }
             if ui
@@ -1146,7 +1202,7 @@ impl Application {
                 candidate.ui_font = defaults.ui_font;
                 candidate.mono_font = defaults.mono_font;
                 candidate.ui_animation = defaults.ui_animation;
-                self.persist_settings(candidate.clone(), ctx);
+                self.persist_settings(candidate.clone(), ctx, frame);
                 candidate = self.c.settings.clone();
             }
         });
@@ -1206,18 +1262,31 @@ impl Application {
             ui.monospace(folder.display().to_string());
         }
     }
-    fn persist_settings(&mut self, candidate: AppSettings, ctx: &egui::Context) {
-        if candidate.render_gpu != self.c.settings.render_gpu
-            && candidate.render_gpu != "auto"
-            && !self
-                .renderer_gpus
-                .iter()
-                .flatten()
-                .any(|g| g.adapter_id.eq_ignore_ascii_case(&candidate.render_gpu))
+    fn persist_settings(
+        &mut self,
+        candidate: AppSettings,
+        ctx: &egui::Context,
+        frame: Option<&eframe::Frame>,
+    ) {
+        if candidate.render_gpu != "auto"
+            || candidate.render_gpu != self.c.settings.render_gpu
+            || candidate.hardware_accel != self.c.settings.hardware_accel
         {
-            self.c.error =
-                Some("Renderer selection must come from the actual native inventory".into());
-            return;
+            if let Err(error) = frame
+                .ok_or_else(|| "No native window for renderer validation".to_owned())
+                .and_then(|window| {
+                    crate::platform::renderer::validate_window(
+                        window,
+                        &candidate.render_gpu,
+                        candidate.hardware_accel,
+                    )
+                })
+            {
+                self.c.error = Some(format!(
+                    "Settings not saved: {error}. Select Auto or an available GPU."
+                ));
+                return;
+            }
         }
         let old = &self.c.settings;
         let restart = old.ui_font != candidate.ui_font
@@ -1233,29 +1302,30 @@ impl Application {
     fn dialogs(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
         if self.confirm_cleanup {
-            egui::Window::new(text(zh,"确认清理失效记录","Confirm missing-record cleanup"))
-                .collapsible(false).resizable(false).show(ctx,|ui| {
+            let modal = egui::Modal::new(egui::Id::new("cleanup-confirmation")).show(ctx,|ui| {
+                    ui.heading(text(zh,"确认清理失效记录","Confirm missing-record cleanup"));
                     ui.label(text(zh,"仅删除目前仍确认失效的偏好记录（含附加标志），不会删除程序文件。失败项目保留。","Delete only preference records still confirmed missing, including extra flags. Never deletes program files. Failed records remain."));
                     ui.horizontal(|ui| {
+                        if ui.button(text(zh,"取消","Cancel")).clicked() {
+                            self.confirm_cleanup=false;
+                        }
                         if ui.button(text(zh,"确认清理","Confirm cleanup")).clicked() {
                             self.c.cleanup(gpuroute::scanner::classify_target);
                             self.confirm_cleanup=false;
                         }
-                        if ui.button(text(zh,"取消","Cancel")).clicked() {
-                            self.confirm_cleanup=false;
-                        }
                     });
                 });
+            if modal.should_close() {
+                self.confirm_cleanup = false;
+            }
         }
         if let Some(keys) = self.confirm_delete.clone() {
-            egui::Window::new(text(
-                zh,
-                "确认删除完整偏好记录",
-                "Confirm full preference deletion",
-            ))
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
+            let modal = egui::Modal::new(egui::Id::new("delete-confirmation")).show(ctx, |ui| {
+                ui.heading(text(
+                    zh,
+                    "确认删除完整偏好记录",
+                    "Confirm full preference deletion",
+                ));
                 ui.label(format!(
                     "{}: {}",
                     text(
@@ -1266,15 +1336,18 @@ impl Application {
                     keys.len()
                 ));
                 ui.horizontal(|ui| {
+                    if ui.button(text(zh, "取消", "Cancel")).clicked() {
+                        self.confirm_delete = None
+                    }
                     if ui.button(text(zh, "确认删除", "Confirm delete")).clicked() {
                         self.c.start_batch(&keys, BatchAction::Delete);
                         self.confirm_delete = None
                     }
-                    if ui.button(text(zh, "取消", "Cancel")).clicked() {
-                        self.confirm_delete = None
-                    }
                 });
             });
+            if modal.should_close() {
+                self.confirm_delete = None;
+            }
         }
     }
     fn smoke(&mut self, ctx: &egui::Context) {
@@ -1340,14 +1413,14 @@ impl Application {
                 let mut candidate = old.clone();
                 candidate.ui_scale = 115;
                 self.c.config_failure = true;
-                self.persist_settings(candidate, ctx);
+                self.persist_settings(candidate, ctx, None);
                 self.smoke_passed &= self.c.settings == old;
                 self.c.config_failure = false;
                 let mut animated = old.clone();
                 animated.ui_animation = "off".into();
-                self.persist_settings(animated, ctx);
+                self.persist_settings(animated, ctx, None);
                 self.smoke_passed &= ctx.style().animation_time == 0.0;
-                self.persist_settings(old, ctx);
+                self.persist_settings(old, ctx, None);
                 self.c.error = None;
                 self.c.search.clear();
                 self.c.refilter();
@@ -1403,7 +1476,13 @@ impl Application {
 }
 
 impl eframe::App for Application {
-    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.update_frame(ctx, Some(frame));
+    }
+}
+
+impl Application {
+    fn update_frame(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
         self.frames += 1;
         if self.first_ui_ms.is_none() {
             self.first_ui_ms = Some(self.started.elapsed().as_secs_f64() * 1000.0)
@@ -1415,26 +1494,18 @@ impl eframe::App for Application {
             }
         }
         self.receive(ctx);
-        if self.c.batch.is_some() {
-            self.c
-                .step_batch(if self.c.mode == Mode::Preview { 32 } else { 1 });
-            if let Some(batch) = &self.c.batch {
-                self.progress = format!(
-                    "Batch {}/{} · {} failed",
-                    batch.completed, batch.total, batch.failed
-                );
-                ctx.request_repaint();
-            } else {
-                self.progress = if self.c.cancelled {
-                    text(
-                        self.zh(),
-                        "已取消；已完成的更改保留",
-                        "Cancelled; completed changes retained",
-                    )
-                } else {
-                    text(self.zh(), "批量操作结束", "Batch finished")
-                };
-            }
+        let batch_at_start = self.c.batch.is_some();
+        let owned_at_start = self.background_blocked();
+        let dialog_at_start = self.dialog_open();
+        if owned_at_start && (!dialog_at_start || !self.modal_gesture) {
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+        }
+        if self.context.is_some() || self.dialog_open() {
+            self.modal_gesture = true;
         }
         for event in ctx.input(|i| i.events.clone()) {
             if let egui::Event::Screenshot { image, .. } = event {
@@ -1450,11 +1521,14 @@ impl eframe::App for Application {
         if self.frames == 1 {
             self.start_scan(ctx)
         }
-        if !self.c.closing {
+        if !self.c.closing && !owned_at_start {
             self.shortcuts(ctx)
         }
         self.header(ctx);
         egui::TopBottomPanel::bottom("footer").show(ctx, |ui| {
+            if self.background_blocked() {
+                ui.disable();
+            }
             if self.c.closing {
                 ui.colored_label(
                     Color32::LIGHT_RED,
@@ -1483,37 +1557,79 @@ impl eframe::App for Application {
                     }
                 });
             }
-            if !self.c.warnings.is_empty() {
-                egui::CollapsingHeader::new(format!(
-                    "{} ({})",
-                    text(
-                        self.zh(),
-                        "扫描警告 / 清理失败",
-                        "Scan warnings / cleanup failures"
-                    ),
-                    self.c.warnings.len()
-                ))
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical()
-                        .max_height(120.0)
-                        .show(ui, |ui| {
-                            for warning in &self.c.warnings {
-                                ui.label(warning);
-                            }
-                        });
-                });
+            for (label, warnings) in [
+                (
+                    text(self.zh(), "扫描警告", "Scan warnings"),
+                    &self.c.warnings,
+                ),
+                (
+                    text(self.zh(), "操作失败", "Operation failures"),
+                    &self.c.operation_warnings,
+                ),
+            ] {
+                if warnings.is_empty() {
+                    continue;
+                }
+                egui::CollapsingHeader::new(format!("{label} ({})", warnings.len())).show(
+                    ui,
+                    |ui| {
+                        egui::ScrollArea::vertical()
+                            .max_height(120.0)
+                            .show(ui, |ui| {
+                                for warning in warnings {
+                                    ui.label(warning);
+                                }
+                            });
+                    },
+                );
             }
         });
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.add_enabled_ui(!self.c.closing && !self.c.busy, |ui| {
                 if self.settings_page {
-                    egui::ScrollArea::vertical().show(ui, |ui| self.settings(ui, ctx));
+                    ui.add_enabled_ui(!self.background_blocked(), |ui| {
+                        egui::ScrollArea::vertical().show(ui, |ui| self.settings(ui, ctx, frame));
+                    });
                 } else {
                     self.table(ui)
                 }
             });
         });
-        self.dialogs(ctx);
+        if !dialog_at_start && self.dialog_open() {
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+                m.close_popup();
+            });
+        }
+        if !self.c.closing {
+            self.dialogs(ctx);
+        }
+        if self.context.is_none() && !self.dialog_open() && !ctx.input(|i| i.pointer.any_down()) {
+            self.modal_gesture = false;
+        }
+        if batch_at_start && self.c.batch.is_some() {
+            self.c
+                .step_batch(if self.c.mode == Mode::Preview { 32 } else { 1 });
+            self.progress = if let Some(batch) = &self.c.batch {
+                format!(
+                    "Batch {}/{} · {} failed",
+                    batch.completed, batch.total, batch.failed
+                )
+            } else if self.c.cancelled {
+                text(
+                    self.zh(),
+                    "已取消；已完成的更改保留",
+                    "Cancelled; completed changes retained",
+                )
+            } else {
+                text(self.zh(), "批量操作结束", "Batch finished")
+            };
+            ctx.request_repaint();
+        } else if self.c.batch.is_some() {
+            ctx.request_repaint();
+        }
         self.smoke(ctx);
         self.close_lifecycle(ctx);
     }
@@ -1606,6 +1722,7 @@ mod tests {
     use super::*;
     fn fixture() -> Application {
         let mut c = Controller::new(Mode::Preview, AppSettings::default(), None);
+        c.settings.language = "en_US".into();
         c.apps = demo_rows(5000, true);
         // No icon/native IO in raw-input tests.
         for app in &mut c.apps {
@@ -1650,6 +1767,7 @@ mod tests {
             exit_ready: false,
             last_search_text: String::new(),
             context: None,
+            modal_gesture: false,
             renderer_gpus: Some(vec![]),
             row_probes: vec![],
             header_probes: vec![],
@@ -1726,7 +1844,17 @@ mod tests {
                     None
                 }
             })
-            .unwrap_or_else(|| panic!("Missing menu text {text}"))
+            .unwrap_or_else(|| {
+                let labels: Vec<_> = output
+                    .shapes
+                    .iter()
+                    .filter_map(|s| match &s.shape {
+                        egui::Shape::Text(t) => Some(t.galley.job.text.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                panic!("Missing menu text {text}: {labels:?}")
+            })
     }
     #[test]
     fn raw_context_menu_freezes_assignment_and_copy_owner_across_keyboard_scroll_filter() {
@@ -2039,17 +2167,10 @@ mod tests {
         }
     }
     #[test]
-    fn isolated_renderer_settings_persist_and_resolve_after_restart_not_demo_inventory() {
+    fn isolated_renderer_settings_refuse_synthetic_or_unvalidated_selection() {
         use gpuroute::settings::ConfigService;
         let ctx = egui::Context::default();
         let mut app = fixture();
-        let mut scan = gpuroute::scanner::ScanContext::new(Default::default());
-        let actual = gpuroute::windows::system::enumerate_gpus(&mut scan).unwrap();
-        assert!(
-            !actual.is_empty(),
-            "This native-readonly renderer test requires an adapter"
-        );
-        app.renderer_gpus = Some(actual.clone());
         let path = std::env::temp_dir().join("opencode").join(format!(
             "gpuroute-renderer-{}-{}.json",
             std::process::id(),
@@ -2061,21 +2182,274 @@ mod tests {
         app.c.config = Some(ConfigService::load(&path).unwrap());
         let mut candidate = app.c.settings.clone();
         candidate.render_gpu = "10DE&0002&00000002".into();
-        app.persist_settings(candidate, &ctx);
+        app.persist_settings(candidate, &ctx, None);
         assert_eq!(app.c.settings.render_gpu, "auto");
         assert!(!path.exists());
         let mut candidate = app.c.settings.clone();
-        candidate.render_gpu = actual[0].adapter_id.clone();
-        app.persist_settings(candidate, &ctx);
-        assert!(app.restart_required);
-        let restarted = ConfigService::load(&path).unwrap();
+        candidate.render_gpu = "10DE&1CB1&11BC10DE".into();
+        app.persist_settings(candidate, &ctx, None);
+        assert!(
+            !path.exists(),
+            "an exact ID without a usable surface was saved"
+        );
+        let mut candidate = app.c.settings.clone();
+        candidate.theme = "light".into();
+        app.persist_settings(candidate, &ctx, None);
+        assert_eq!(app.c.settings.theme, "light");
         assert_eq!(
-            super::super::startup::requested_renderer(&actual, &restarted.settings().render_gpu)
-                .unwrap()
-                .adapter_id,
-            actual[0].adapter_id
+            ConfigService::load(&path).unwrap().settings().render_gpu,
+            "auto"
         );
         std::fs::remove_file(path).unwrap();
+    }
+
+    fn production_frame(
+        app: &mut Application,
+        ctx: &egui::Context,
+        events: Vec<egui::Event>,
+    ) -> egui::FullOutput {
+        ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1220.0, 760.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ctx| app.update_frame(ctx, None),
+        )
+    }
+    fn pointer(pos: egui::Pos2, button: egui::PointerButton, pressed: bool) -> Vec<egui::Event> {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]
+    }
+    fn production_click(
+        app: &mut Application,
+        ctx: &egui::Context,
+        pos: egui::Pos2,
+        button: egui::PointerButton,
+    ) {
+        production_frame(app, ctx, pointer(pos, button, true));
+        production_frame(app, ctx, pointer(pos, button, false));
+    }
+    #[test]
+    fn production_menu_dismissal_and_dialog_keyboard_cannot_write_behind_overlay() {
+        use gpuroute::preferences::PreferenceStore;
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        let selected = app.c.apps[0].target.identity();
+        app.c.selected.insert(selected.clone());
+        production_frame(&mut app, &ctx, vec![]);
+        let output = production_frame(&mut app, &ctx, vec![]);
+        let high = text_position(&output, "High");
+        let row = app.row_probes[0].name.rect.center();
+        production_click(&mut app, &ctx, row, egui::PointerButton::Secondary);
+        assert!(app.context.is_some());
+        production_click(&mut app, &ctx, high, egui::PointerButton::Primary);
+        assert!(app.context.is_none());
+        assert!(!app.c.busy);
+        assert!(app.c.service.store.enumerate().unwrap().is_empty());
+
+        let target = app.c.apps[0].target.clone();
+        app.c
+            .service
+            .store
+            .write(&target, "GpuPreference=1;")
+            .unwrap();
+        let output = production_frame(&mut app, &ctx, vec![]);
+        let delete = text_position(&output, "Delete full records");
+        production_click(&mut app, &ctx, delete, egui::PointerButton::Primary);
+        assert_eq!(app.confirm_delete, Some(vec![selected]));
+        production_frame(
+            &mut app,
+            &ctx,
+            vec![key(egui::Key::Tab, egui::Modifiers::NONE)],
+        );
+        production_frame(
+            &mut app,
+            &ctx,
+            vec![key(egui::Key::Enter, egui::Modifiers::NONE)],
+        );
+        assert!(!app.c.busy, "Tab/Enter activated a non-confirmation action");
+        assert_eq!(
+            app.c.service.store.read(&target).unwrap().as_deref(),
+            Some("GpuPreference=1;")
+        );
+        if app.confirm_delete.is_none() {
+            let output = production_frame(&mut app, &ctx, vec![]);
+            production_click(
+                &mut app,
+                &ctx,
+                text_position(&output, "Delete full records"),
+                egui::PointerButton::Primary,
+            );
+        }
+        let output = production_frame(&mut app, &ctx, vec![]);
+        production_click(
+            &mut app,
+            &ctx,
+            text_position(&output, "Confirm delete"),
+            egui::PointerButton::Primary,
+        );
+        production_frame(&mut app, &ctx, vec![]);
+        assert_eq!(app.c.service.store.read(&target).unwrap(), None);
+    }
+
+    #[test]
+    fn production_cancel_or_close_owns_last_queued_record_and_keeps_scan_warning() {
+        use gpuroute::preferences::PreferenceStore;
+        for closing in [false, true] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            // Run the native scheduler with the in-memory counted-by-inventory
+            // store; never instantiate a native writable preference store.
+            app.c.mode = Mode::Live;
+            app.options.readonly_output = true; // No shell actions or folder picker in this fixture.
+            production_frame(&mut app, &ctx, vec![]);
+            production_frame(&mut app, &ctx, vec![]);
+            let keys: Vec<_> = app.c.apps[..2]
+                .iter()
+                .map(|a| a.target.identity())
+                .collect();
+            app.c.warnings.push("unrelated native scan warning".into());
+            let filters = app.c.filter_count;
+            app.c
+                .start_batch(&keys, BatchAction::Assign(PreferenceMode::PowerSaving));
+            let output = production_frame(&mut app, &ctx, vec![]);
+            assert_eq!(app.c.batch.as_ref().unwrap().completed, 1);
+            let first = app.c.service.store.enumerate().unwrap();
+            assert_eq!(first.len(), 1);
+            if closing {
+                let mut raw = egui::RawInput::default();
+                raw.viewports
+                    .get_mut(&egui::ViewportId::ROOT)
+                    .unwrap()
+                    .events
+                    .push(egui::ViewportEvent::Close);
+                let _ = ctx.run(raw, |ctx| app.update_frame(ctx, None));
+            } else {
+                let cancel = text_position(&output, "Cancel task");
+                production_click(&mut app, &ctx, cancel, egui::PointerButton::Primary);
+            }
+            assert!(app.c.cancelled);
+            assert!(app.c.batch.is_none());
+            assert_eq!(app.c.service.store.enumerate().unwrap(), first);
+            assert_eq!(app.c.filter_count, filters + 1);
+            assert_eq!(app.c.warnings, ["unrelated native scan warning"]);
+        }
+    }
+
+    #[test]
+    fn production_combo_clips_both_edges_when_another_combo_is_open() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.settings.ui_animation = "off".into();
+        apply_runtime(&ctx, &app.c.settings, false);
+        production_frame(&mut app, &ctx, vec![]);
+        production_frame(&mut app, &ctx, vec![]);
+        for top in [true, false] {
+            let edge = |row: &RowProbe| {
+                let combo = row.combo.as_ref().unwrap();
+                let clip = row.inherited;
+                if top {
+                    combo.rect.top() < clip.top() && combo.rect.bottom() > clip.top()
+                } else {
+                    combo.rect.top() < clip.bottom() && combo.rect.bottom() > clip.bottom()
+                }
+            };
+            (0..48)
+                .find(|offset| {
+                    ctx.data_mut(|d| {
+                        d.insert_temp(egui::Id::new("test-list-offset"), *offset as f32)
+                    });
+                    production_frame(&mut app, &ctx, vec![]);
+                    app.row_probes.iter().any(&edge)
+                })
+                .unwrap_or_else(|| panic!("no partially clipped trigger at top={top}"));
+            let row = app
+                .row_probes
+                .iter()
+                .find(|r| edge(r))
+                .expect("a partially clipped trigger");
+            let boundary = row.combo.as_ref().unwrap().id;
+            let outside = egui::pos2(
+                row.combo.as_ref().unwrap().rect.center().x,
+                if top {
+                    row.inherited.top() - 1.0
+                } else {
+                    row.inherited.bottom() + 1.0
+                },
+            );
+            let other = app.row_probes[6].combo.as_ref().unwrap();
+            let (pos, id) = (other.rect.center(), other.id);
+            production_click(&mut app, &ctx, pos, egui::PointerButton::Primary);
+            assert!(egui::ComboBox::is_open(&ctx, id));
+            production_frame(
+                &mut app,
+                &ctx,
+                pointer(outside, egui::PointerButton::Primary, true),
+            );
+            assert!(
+                !app.row_probes
+                    .iter()
+                    .filter_map(|r| r.combo.as_ref())
+                    .find(|r| r.id == boundary)
+                    .unwrap()
+                    .enabled(),
+                "clipped trigger was armed while another popup owned input"
+            );
+            production_frame(
+                &mut app,
+                &ctx,
+                pointer(outside, egui::PointerButton::Primary, false),
+            );
+            assert!(
+                !egui::ComboBox::is_open(&ctx, boundary),
+                "outside clicked the {} trigger",
+                if top { "top" } else { "bottom" }
+            );
+            assert!(app.c.batch.is_none());
+            production_frame(
+                &mut app,
+                &ctx,
+                vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+            );
+        }
+        app.c.warnings.push("unrelated scan warning".into());
+        production_frame(&mut app, &ctx, vec![]);
+        production_frame(&mut app, &ctx, vec![]);
+        let row = &app.row_probes[6];
+        let (identity, pos) = (row.key.clone(), row.combo.as_ref().unwrap().rect.center());
+        production_click(&mut app, &ctx, pos, egui::PointerButton::Primary);
+        production_frame(&mut app, &ctx, vec![]);
+        let option = app
+            .row_probes
+            .iter()
+            .find(|row| row.key == identity)
+            .unwrap()
+            .popup_power
+            .unwrap();
+        production_click(&mut app, &ctx, option, egui::PointerButton::Primary);
+        production_frame(&mut app, &ctx, vec![]);
+        assert_eq!(
+            app.c
+                .apps
+                .iter()
+                .find(|a| a.target.identity() == identity)
+                .unwrap()
+                .preference
+                .mode,
+            PreferenceMode::PowerSaving
+        );
+        assert_eq!(app.c.warnings, ["unrelated scan warning"]);
     }
     #[test]
     fn runtime_theme_fonts_scale_and_animations_really_apply() {
