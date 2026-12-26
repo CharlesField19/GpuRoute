@@ -1,8 +1,11 @@
 # GpuRoute 1.1.0 candidate acceptance
 
-**Release status: BLOCKED / NOT ACCEPTED. Do not merge, tag, publish or create a
-draft release.** This ledger supersedes the earlier Task4 paragraph describing
-a tag-triggered draft workflow. v1.0.3/main history and releases remain unchanged.
+**Release decision: user-authorized publication with unverified external gates.**
+After reviewing the outstanding gates and estimated validation time, the user
+explicitly instructed “直接发布”. This supersedes the earlier all-gates-before-
+publication condition, but does not turn unperformed tests into passes. See
+[release authorization](rust-1.1.0-release-authorization.md). v1.0.3/main history
+and existing releases remain unchanged; v1.1.0 is tagged from the rewrite branch.
 
 Binding requirements: [approved proposal](rust-1.1.0-approved-proposal.md) and
 the user's [<150 MiB memory amendment](rust-1.1.0-memory-amendment.md).
@@ -21,7 +24,7 @@ Artifacts stay ignored, not in Git.
 | Gate | Result |
 | --- | --- |
 | Pinned Rust / format / tests / strict all-target Clippy / Release | PASS; 58 library +32 binary tests, one pre-existing manual native discovery test ignored |
-| Scoped re-review fixes | Local regression coverage for the five reopened findings and the scan-warning regression; independent controller review pending |
+| Scoped re-review fixes | All six reopened items passed independent scoped review of `b4f2a13..32f2a8c`; controller rerun: 58 library + 32 binary tests passed, one manual diagnostic ignored |
 | Actual egui input/layout coverage | Production-frame regressions for modal dismissal on High, Tab/Enter, both clipped edges with an unrelated combo open, and Cancel/close with one record left; existing frozen-target/layout tests retained. Not native manual acceptance. |
 | Renderer persistence and recovery | Save and startup share the surface-aware DX12 selector. Two supported exact-ID restarts; missing-ID startup refuses fallback; explicit WARP recovery succeeds without changing isolated settings. Duplicate IDs require known topology; no multi-GPU acceptance claim. |
 | Real x64 PE identity | PASS; FileVersion `1.1.0.0`, ProductVersion `1.1.0`, all seven original icon images embedded |
@@ -81,7 +84,7 @@ high-DPI, manual scrolling or native input latency acceptance.
 | First interactive / input-to-present / 5000-row interactive / search SLO | NOT MEASURED; real input/presentation correlation required, not existing CPU markers |
 | High-DPI/UI-scale boundary, manual scrolling/input matrix | NOT PASSED natively; new headless RawInput/layout regressions do not replace external high-DPI/manual scroll acceptance; no new desktop input injection |
 | Driver/render-init failure on unsupported systems | NOT PASSED natively; parser/controller/diagnostic unit contracts do not simulate a real failing driver |
-| Independent scoped re-review | PENDING controller review; external acceptance remains separate |
+| Independent scoped re-review | PASS for all six reopened implementation items; report-log paths corrected. Component-frame coverage, Settings Save/restart, DXGI failure injection and independent rebuild limitations remain; external acceptance remains separate |
 
 Read-only discovery found Hyper-V services and an existing running VM, **not an
 approved disposable clean target**. No VM was created, booted, accessed or

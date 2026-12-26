@@ -1,6 +1,7 @@
 ﻿{
     "schema_version":  2,
-    "release_status":  "BLOCKED_NOT_ACCEPTED",
+    "release_status":  "USER_AUTHORIZED_WITH_UNVERIFIED_EXTERNAL_GATES",
+    "release_authorization":  "docs/rust-1.1.0-release-authorization.md; external statuses below are unchanged, not full acceptance",
     "source_base":  "b4f2a13 plus scoped re-review fixes",
     "installer_compile":  {
                               "runtime_manifest_sha256":  "C5A40C76ABD868A284AE1B59DD9C845DCCF37DC4C88BCC4DDF29FDA2F234121E",
@@ -1715,7 +1716,7 @@
                                "gate":  "Actual driver/render-init failure on an unsupported system"
                            },
                            {
-                               "status":  "PENDING_CONTROLLER",
+                               "status":  "PASS_SCOPED_32f2a8c",
                                "gate":  "Independent scoped re-review"
                            }
                        ],

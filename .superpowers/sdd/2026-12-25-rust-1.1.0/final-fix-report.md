@@ -38,9 +38,9 @@ operations or publishing. Sandbox unit tests and isolated temporary config only.
 | Command (from the rewrite worktree) | Final result |
 | --- | --- |
 | `cargo fmt --check` | Exit 0 |
-| `cargo test --locked --all-targets` | Exit 0; 58 library + 32 binary tests passed, one pre-existing manual native discovery test ignored; `artifacts/scoped-final2-tests.log` |
-| `cargo clippy --locked --all-targets -- -D warnings` | Exit 0; `artifacts/scoped-final2-clippy.log` |
-| `cargo build --locked --release --bin GpuRoute` | Exit 0; final SHA below; `artifacts/scoped-final2-release.log` |
+| `cargo test --locked --all-targets` | Exit 0; 58 library + 32 binary tests passed, one pre-existing manual native discovery test ignored; `artifacts/scoped-final-tests.log` |
+| `cargo clippy --locked --all-targets -- -D warnings` | Exit 0; `artifacts/scoped-final-clippy.log` |
+| `cargo build --locked --release --bin GpuRoute` | Exit 0; final SHA below; `artifacts/scoped-final-release.log` |
 | `./artifacts/task-4-tools-verified/actionlint/actionlint.exe -shellcheck= -pyflakes= .github/workflows/release.yml` | Exit 0; all PowerShell scripts also parsed successfully. Rechecked pinned Inno package/compiler and actionlint archive hashes; extracted actionlint bytes matched its pinned archive entry. No tool redownload. |
 | `./scripts/test-candidate-contracts.ps1 -Output artifacts/scoped-final2-contracts` | 21 general negative cases + 24 same-build negatives, positive complete identity and literal Inno expansion contracts; `artifacts/scoped-final2-contracts/contracts.json` |
 | `./scripts/update-embedded-notices.ps1 -WorkDirectory artifacts/final-fix-notices-check -Check` | 218 resolved packages; embedded license payload exact; `artifacts/final-fix-notices-check.log` |
@@ -71,7 +71,9 @@ seconds to render and a bounded owned-window close retry. The authoritative
 starts, unavailable-ID refusal, explicit WARP recovery and unchanged isolated
 settings bytes on the final release hash.
 
-The authoritative same-build run is `artifacts/scoped-final2-*`; the 10+10
+The final2 flow retained the `scoped-final-{tests,clippy,release}.log` filenames
+for Rust validation; no `scoped-final2-` counterparts exist for those three logs.
+The authoritative same-build package/UI run is `artifacts/scoped-final2-*`; the 10+10
 sample was rerun after product-source changes and the UI evidence-path
 sanitizer. The later export-only edit added an accurate driver-failure external
 gate and does not alter package or UI measurements.
@@ -132,8 +134,10 @@ Windows 10 22H2 and clean Windows 10/11 runtime/prerequisite compatibility;
 fresh/actual v1.0.3 onedir upgrade/uninstall and Qt/Python sidecar ownership;
 multiple physical GPUs with authorized live routing/restoration; manual/high-DPI
 scroll/input; actual first-interactive/present/search latency and cold-cache
-distribution; real driver failure. Independent coordinated-wave re-review is
-pending controller. No new production-data snapshot claimed: only isolated
+distribution; real driver failure. Independent scoped re-review of
+`b4f2a13..32f2a8c` passed all six reopened items; see
+`final-fix-rereview-32f2a8c.md` for evidence and remaining test gaps.
+No new production-data snapshot claimed: only isolated
 mock/temp-config and explicit native read-only runs were used. No production
 preferences/configuration were written; no app actions, host product AppId
 installation, system installation, VM access, remote operation, push, merge,

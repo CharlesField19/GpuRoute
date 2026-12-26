@@ -1,5 +1,9 @@
 # GpuRoute 1.1.0 candidate - not accepted for release
 
+Historical candidate notes. The later explicit publication decision is recorded
+in `rust-1.1.0-release-authorization.md`; current public notes are in
+`release-notes-1.1.0.md`. The limitations below remain unverified.
+
 Unmerged, unpublished Rust Windows x64 candidate. The Windows GPU preference
 manager has been migrated from Python/Qt to Rust, preserving safe preview,
 explicit read-only/live modes, bilingual UI, native discovery and genuine
