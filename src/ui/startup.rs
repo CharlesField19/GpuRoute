@@ -192,9 +192,11 @@ pub fn run() -> Result<(), String> {
     }));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1220.0, 760.0])
+            .with_inner_size([504.0, 896.0])
             .with_decorations(false)
-            .with_min_inner_size([940.0, 600.0]),
+            .with_resizable(true)
+            .with_clamp_size_to_monitor_size(true)
+            .with_min_inner_size(super::layout::MIN_SIZE),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: egui_wgpu::WgpuConfiguration {
             wgpu_setup: setup.into(),
@@ -207,6 +209,16 @@ pub fn run() -> Result<(), String> {
         "GpuRoute",
         native,
         Box::new(move |cc| {
+            let available = crate::platform::window::work_area(cc, cc.egui_ctx.pixels_per_point())
+                .map(|size| egui::vec2(size[0], size[1]))
+                .ok()
+                .or_else(|| cc.egui_ctx.input(|i| i.viewport().monitor_size));
+            if let Some(monitor) = available {
+                cc.egui_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::InnerSize(
+                        super::layout::portrait_size(monitor),
+                    ));
+            }
             Ok(Box::new(Application::new(
                 cc, controller, options, started,
             )?))

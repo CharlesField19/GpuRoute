@@ -123,6 +123,16 @@ pub fn setting_row(
     egui::Frame::NONE
         .inner_margin(egui::Margin::symmetric(16, 10))
         .show(ui, |ui| {
+            if ui.available_width() < super::layout::NARROW {
+                ui.label(title);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(description).small().color(p.secondary))
+                        .truncate(),
+                );
+                ui.add_space(3.0);
+                ui.horizontal(|ui| control(ui));
+                return;
+            }
             let width = ui.available_width();
             let controls = (width * 0.45).clamp(180.0, 360.0);
             let height = (ui.text_style_height(&egui::TextStyle::Body) * 2.0 + 8.0).max(42.0);

@@ -70,7 +70,6 @@ pub struct Application {
     adapter: String,
     device_type: String,
     font_diagnostic: String,
-    fonts: Option<Vec<font::FontChoice>>,
     settings_page: bool,
     confirm_cleanup: bool,
     confirm_delete: Option<Vec<AppIdentity>>,
@@ -106,10 +105,14 @@ pub struct Application {
 impl Application {
     pub fn new(
         cc: &eframe::CreationContext<'_>,
-        c: Controller,
+        mut c: Controller,
         options: Options,
         started: Instant,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let defaults = AppSettings::default();
+        c.settings.font_size = defaults.font_size;
+        c.settings.ui_font = defaults.ui_font;
+        c.settings.mono_font = defaults.mono_font;
         let mut definitions = egui::FontDefinitions::default();
         let mut diagnostics = Vec::new();
         // Selected UI and mono faces are installed for the life of this process. Changing
@@ -182,7 +185,6 @@ impl Application {
                 .map(|i| format!("{:?}", i.device_type))
                 .unwrap_or_default(),
             font_diagnostic: diagnostics.join(" / "),
-            fonts: None,
             settings_page: false,
             confirm_cleanup: false,
             confirm_delete: None,
@@ -373,6 +375,12 @@ impl Application {
     }
     fn header(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
+        let narrow = ctx.available_rect().width() < super::layout::NARROW;
+        let title_height = if narrow && !self.settings_page {
+            88.0
+        } else {
+            48.0
+        };
         let writable = self.c.mode.writable() && !self.c.busy && !self.c.closing;
         let search_enabled = !self.c.busy
             && !self.c.closing
@@ -380,7 +388,7 @@ impl Application {
             && !self.confirm_cleanup
             && self.confirm_delete.is_none();
         egui::TopBottomPanel::top("titlebar")
-            .exact_height(48.0)
+            .exact_height(title_height)
             .frame(
                 egui::Frame::NONE.fill(Palette::for_theme(!ctx.style().visuals.dark_mode).canvas),
             )
@@ -390,12 +398,16 @@ impl Application {
                 }
                 let p = Palette::from_ui(ui);
                 let (bar, _) = ui.allocate_exact_size(
-                    egui::vec2(ui.available_width(), 48.0),
+                    egui::vec2(ui.available_width(), title_height),
                     egui::Sense::hover(),
                 );
-                let search_w = 330.0_f32.min((bar.width() - 280.0).max(100.0));
+                let search_w = if narrow {
+                    bar.width() - 32.0
+                } else {
+                    330.0_f32.min((bar.width() - 280.0).max(100.0))
+                };
                 let search_rect = egui::Rect::from_center_size(
-                    egui::pos2(bar.center().x, bar.top() + 23.0),
+                    egui::pos2(bar.center().x, bar.top() + if narrow { 65.0 } else { 23.0 }),
                     egui::vec2(search_w, 28.0),
                 );
                 Icon::Logo.paint(
@@ -456,8 +468,24 @@ impl Application {
                 }
                 // Drag only title-bar blank regions, never the input or window buttons.
                 for (id, left, right) in [
-                    ("left", bar.left(), search_rect.left() - 8.0),
-                    ("right", search_rect.right() + 8.0, bar.right() - 116.0),
+                    (
+                        "left",
+                        bar.left() + 5.0,
+                        if narrow || self.settings_page {
+                            bar.right() - 116.0
+                        } else {
+                            search_rect.left() - 8.0
+                        },
+                    ),
+                    (
+                        "right",
+                        if narrow || self.settings_page {
+                            bar.right()
+                        } else {
+                            search_rect.right() + 8.0
+                        },
+                        bar.right() - 116.0,
+                    ),
                 ] {
                     if right > left {
                         let r = egui::Rect::from_min_max(
@@ -479,53 +507,57 @@ impl Application {
                         }
                     }
                 }
-                let search = ui
-                    .add_enabled_ui(search_enabled && !self.settings_page, |ui| {
-                        ui.put(
-                            search_rect,
-                            egui::TextEdit::singleline(&mut self.c.search)
-                                .desired_width(f32::INFINITY)
-                                .id_salt("search")
-                                .margin(egui::vec2(28.0, 5.0))
-                                .font(egui::FontId::proportional(
-                                    (self.c.settings.font_size as f32 - 1.5).max(10.0),
-                                ))
-                                .hint_text(text(zh, "搜索应用、路径", "Search apps or paths")),
+                if !self.settings_page {
+                    let search = ui
+                        .add_enabled_ui(search_enabled && !self.settings_page, |ui| {
+                            ui.put(
+                                search_rect,
+                                egui::TextEdit::singleline(&mut self.c.search)
+                                    .desired_width(f32::INFINITY)
+                                    .id_salt("search")
+                                    .margin(egui::vec2(28.0, 5.0))
+                                    .font(egui::FontId::proportional(
+                                        (self.c.settings.font_size as f32 - 1.5).max(10.0),
+                                    ))
+                                    .hint_text(text(zh, "搜索应用、路径", "Search apps or paths")),
+                            )
+                        })
+                        .inner;
+                    Icon::Search.paint(
+                        ui.painter(),
+                        egui::Rect::from_min_size(
+                            search_rect.min + egui::vec2(7.0, 6.0),
+                            egui::vec2(16.0, 16.0),
+                        ),
+                        p.muted,
+                    );
+                    #[cfg(test)]
+                    ctx.data_mut(|d| {
+                        d.insert_temp(
+                            egui::Id::new("legacy-search"),
+                            search.rect.expand2(egui::vec2(28.0, 5.0)),
                         )
-                    })
-                    .inner;
-                Icon::Search.paint(
-                    ui.painter(),
-                    egui::Rect::from_min_size(
-                        search_rect.min + egui::vec2(7.0, 6.0),
-                        egui::vec2(16.0, 16.0),
-                    ),
-                    p.muted,
-                );
-                #[cfg(test)]
-                ctx.data_mut(|d| {
-                    d.insert_temp(
-                        egui::Id::new("legacy-search"),
-                        search.rect.expand2(egui::vec2(28.0, 5.0)),
-                    )
-                });
-                if search_enabled && self.search_focus {
-                    search.request_focus();
-                    self.search_focus = false;
-                    self.table_focus = false;
-                }
-                if search.has_focus() {
-                    self.table_focus = false;
-                    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown))
-                    {
-                        search.surrender_focus();
-                        self.table_focus = true;
-                        self.scroll_to = self.c.navigate(1, false);
+                    });
+                    if search_enabled && self.search_focus {
+                        search.request_focus();
+                        self.search_focus = false;
+                        self.table_focus = false;
                     }
-                }
-                if search_enabled && search.changed() && self.last_search_text != self.c.search {
-                    self.c.refilter();
-                    self.last_search_text = self.c.search.clone();
+                    if search.has_focus() {
+                        self.table_focus = false;
+                        if ui.input_mut(|i| {
+                            i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown)
+                        }) {
+                            search.surrender_focus();
+                            self.table_focus = true;
+                            self.scroll_to = self.c.navigate(1, false);
+                        }
+                    }
+                    if search_enabled && search.changed() && self.last_search_text != self.c.search
+                    {
+                        self.c.refilter();
+                        self.last_search_text = self.c.search.clone();
+                    }
                 }
                 ui.painter().line_segment(
                     [
@@ -567,53 +599,65 @@ impl Application {
                             .filter(|a| matches!(a.preference.mode, PreferenceMode::Specific(_)))
                             .count(),
                     ];
-                    ui.columns(4, |columns| {
-                        for (i, col) in columns.iter_mut().enumerate() {
-                            let p = Palette::from_ui(col);
-                            let (rect, _) = col.allocate_exact_size(
-                                egui::vec2(col.available_width(), 82.0),
-                                egui::Sense::hover(),
-                            );
-                            col.painter().rect_filled(rect, 12.0, p.surface);
-                            col.painter().rect_stroke(
-                                rect,
-                                12.0,
-                                egui::Stroke::new(1.0_f32, p.border),
-                                egui::StrokeKind::Inside,
-                            );
-                            col.painter().circle_filled(
-                                rect.min + egui::vec2(17.0, 19.0),
-                                3.5,
-                                [CYAN, AMBER, GREEN, PURPLE][i],
-                            );
-                            let title = text(
-                                zh,
-                                ["全部软件", "高性能", "节能", "指定硬件"][i],
-                                [
-                                    "All apps",
-                                    "High performance",
-                                    "Power saving",
-                                    "Specific GPU",
-                                ][i],
-                            );
-                            col.painter().text(
-                                rect.min + egui::vec2(28.0, 19.0),
-                                egui::Align2::LEFT_CENTER,
-                                title,
-                                egui::FontId::proportional(
-                                    (self.c.settings.font_size as f32 - 1.5).max(10.0),
-                                ),
-                                p.secondary,
-                            );
-                            col.painter().text(
-                                rect.min + egui::vec2(14.0, 53.0),
-                                egui::Align2::LEFT_CENTER,
-                                counts[i].to_string(),
-                                egui::FontId::monospace(self.c.settings.font_size as f32 + 14.0),
-                                p.text,
-                            );
+                    let card_columns = if narrow { 2 } else { 4 };
+                    for group in 0..4 / card_columns {
+                        ui.columns(card_columns, |columns| {
+                            for (slot, col) in columns.iter_mut().enumerate() {
+                                let i = group * card_columns + slot;
+                                let p = Palette::from_ui(col);
+                                let (rect, _) = col.allocate_exact_size(
+                                    egui::vec2(
+                                        col.available_width(),
+                                        if narrow { 70.0 } else { 82.0 },
+                                    ),
+                                    egui::Sense::hover(),
+                                );
+                                col.painter().rect_filled(rect, 12.0, p.surface);
+                                col.painter().rect_stroke(
+                                    rect,
+                                    12.0,
+                                    egui::Stroke::new(1.0_f32, p.border),
+                                    egui::StrokeKind::Inside,
+                                );
+                                col.painter().circle_filled(
+                                    rect.min + egui::vec2(17.0, 19.0),
+                                    3.5,
+                                    [CYAN, AMBER, GREEN, PURPLE][i],
+                                );
+                                let title = text(
+                                    zh,
+                                    ["全部软件", "高性能", "节能", "指定硬件"][i],
+                                    [
+                                        "All apps",
+                                        "High performance",
+                                        "Power saving",
+                                        "Specific GPU",
+                                    ][i],
+                                );
+                                col.painter().text(
+                                    rect.min + egui::vec2(28.0, 19.0),
+                                    egui::Align2::LEFT_CENTER,
+                                    title,
+                                    egui::FontId::proportional(
+                                        (self.c.settings.font_size as f32 - 1.5).max(10.0),
+                                    ),
+                                    p.secondary,
+                                );
+                                col.painter().text(
+                                    rect.min + egui::vec2(14.0, if narrow { 49.0 } else { 53.0 }),
+                                    egui::Align2::LEFT_CENTER,
+                                    counts[i].to_string(),
+                                    egui::FontId::monospace(
+                                        self.c.settings.font_size as f32 + 14.0,
+                                    ),
+                                    p.text,
+                                );
+                            }
+                        });
+                        if group == 0 && narrow {
+                            ui.add_space(6.0);
                         }
-                    });
+                    }
                     ui.add_space(4.0);
                     self.filter_tools(ui, ctx, search_enabled);
                     let missing = self
@@ -669,12 +713,22 @@ impl Application {
     }
     fn filter_tools(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, search_enabled: bool) {
         let zh = self.zh();
-        let (strip, _) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
+        let narrow = ui.available_width() < 600.0;
+        let (strip, _) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), if narrow { 66.0 } else { 30.0 }),
+            egui::Sense::hover(),
+        );
         let tools_width = 4.0 * 32.0 + 3.0 * 8.0;
         let filter_rect = egui::Rect::from_min_max(
             strip.min,
-            egui::pos2(strip.right() - tools_width - 8.0, strip.bottom()),
+            egui::pos2(
+                if narrow {
+                    strip.right()
+                } else {
+                    strip.right() - tools_width - 8.0
+                },
+                strip.top() + 30.0,
+            ),
         );
         let mut filters = ui.new_child(
             egui::UiBuilder::new()
@@ -710,8 +764,12 @@ impl Application {
         ] {
             let rect = egui::Rect::from_min_size(
                 egui::pos2(
-                    strip.right() - tools_width + i as f32 * 40.0,
-                    strip.top() + 1.0,
+                    if narrow {
+                        strip.left() + i as f32 * 40.0
+                    } else {
+                        strip.right() - tools_width + i as f32 * 40.0
+                    },
+                    strip.top() + if narrow { 37.0 } else { 1.0 },
                 ),
                 egui::vec2(32.0, 28.0),
             );
@@ -757,32 +815,34 @@ impl Application {
         #[cfg(test)]
         self.row_probes.clear();
         let zh = self.zh();
-        let row_height = self.c.settings.font_size as f32 + 25.0;
+        let narrow = ui.available_width() < super::layout::NARROW;
+        let row_height = self.c.settings.font_size as f32 + if narrow { 41.0 } else { 25.0 };
         ui.spacing_mut().item_spacing.y = 0.0;
         let palette = Palette::from_ui(ui);
-        let width = ui.available_width();
-        let app_w = (width * 0.22).clamp(130.0, 230.0);
-        let pref_w = (width * 0.20).clamp(145.0, 232.0);
-        let source_w = (width * 0.10).clamp(65.0, 112.0);
-        let size_w = (width * 0.08).clamp(45.0, 92.0);
-        let columns = [
-            0.0,
-            30.0,
-            30.0 + app_w,
-            30.0 + app_w + pref_w,
-            30.0 + app_w + pref_w + source_w,
-            30.0 + app_w + pref_w + source_w + size_w,
-            width,
-        ];
+        // Keep a dedicated scrollbar gutter; cell geometry must never extend
+        // beneath a scrollbar or the rounded container's inner boundary.
+        let width = (ui.available_width() - 14.0).max(1.0);
+        let pref_w = if narrow {
+            (width * 0.38).clamp(76.0, 180.0)
+        } else {
+            (width * 0.25).clamp(145.0, 232.0)
+        };
+        let app_w = if narrow {
+            (width - pref_w - 30.0).max(40.0)
+        } else {
+            (width * 0.28).clamp(130.0, 280.0)
+        };
+        let columns = [0.0, 30.0, 30.0 + app_w, 30.0 + app_w + pref_w, width];
         let (head, _) = ui.allocate_exact_size(egui::vec2(width, 33.0), egui::Sense::hover());
         ui.painter().rect_filled(head, 0.0, palette.header);
-        for (label, x) in [
+        let mut headers = vec![
             (text(zh, "名称", "Name"), 0.0),
             (text(zh, "显卡设置", "Graphics"), columns[2]),
-            (text(zh, "来源", "Source"), columns[3]),
-            (text(zh, "大小", "Size"), columns[4]),
-            (text(zh, "路径", "Path"), columns[5]),
-        ] {
+        ];
+        if !narrow {
+            headers.push((text(zh, "路径", "Path"), columns[3]));
+        }
+        for (label, x) in headers {
             ui.painter().text(
                 egui::pos2(head.left() + x + 8.0, head.center().y),
                 egui::Align2::LEFT_CENTER,
@@ -796,6 +856,7 @@ impl Application {
         let mut deletes = Vec::new();
         let mut native_action = None;
         let mut scroll = egui::ScrollArea::vertical()
+            .max_height(ui.available_height().max(0.0))
             .auto_shrink([false, false])
             .enable_scrolling(!self.background_blocked());
         if let Some(row) = self.scroll_to.take() {
@@ -809,7 +870,7 @@ impl Application {
         {
             scroll = scroll.vertical_scroll_offset(offset);
         }
-        scroll.show_rows(ui, row_height, self.c.visible.len(), |ui, range| {
+        let _scrolled = scroll.show_rows(ui, row_height, self.c.visible.len(), |ui, range| {
             if self.background_blocked() {
                 ui.disable();
             }
@@ -830,6 +891,11 @@ impl Application {
                 let hovered = !self.background_blocked()
                     && ui.input(|i| i.pointer.hover_pos().is_some_and(|p| rect.contains(p)))
                     && ui.clip_rect().intersects(rect);
+                let hover = ui.ctx().animate_bool_with_time(
+                    egui::Id::new(("row-hover", &key)),
+                    hovered && !selected,
+                    ui.style().animation_time,
+                );
                 if selected {
                     ui.painter()
                         .rect_filled(rect, 6.0, ui.visuals().selection.bg_fill);
@@ -841,10 +907,15 @@ impl Application {
                         1.0,
                         CYAN,
                     );
-                } else if hovered {
-                    ui.painter().rect_filled(rect, 6.0, palette.elevated);
                 } else {
-                    ui.painter().rect_filled(rect, 0.0, palette.surface);
+                    let blend =
+                        |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * hover).round() as u8;
+                    let bg = Color32::from_rgb(
+                        blend(palette.surface.r(), palette.elevated.r()),
+                        blend(palette.surface.g(), palette.elevated.g()),
+                        blend(palette.surface.b(), palette.elevated.b()),
+                    );
+                    ui.painter().rect_filled(rect, 6.0, bg);
                 }
                 ui.painter().line_segment(
                     [rect.left_bottom(), rect.right_bottom()],
@@ -860,6 +931,22 @@ impl Application {
                         ),
                     )
                 };
+                let name_rect = if narrow {
+                    egui::Rect::from_min_max(
+                        cell(1).min,
+                        egui::pos2(cell(1).right(), rect.center().y),
+                    )
+                } else {
+                    cell(1)
+                };
+                let path_rect = if narrow {
+                    egui::Rect::from_min_max(
+                        egui::pos2(cell(1).left(), rect.center().y),
+                        cell(1).max,
+                    )
+                } else {
+                    cell(3)
+                };
                 if let AppTarget::FilePath(path) = &app.target {
                     if let Some(texture) = self.icons.get(path) {
                         ui.put(cell(0), egui::Image::new((texture, egui::vec2(16.0, 16.0))));
@@ -871,7 +958,7 @@ impl Application {
                 }
                 presentation::cell_label(
                     ui,
-                    cell(1),
+                    name_rect,
                     egui::Label::new(&app.name)
                         .halign(egui::Align::Min)
                         .sense(egui::Sense::hover())
@@ -900,9 +987,6 @@ impl Application {
                 });
                 let old = app.preference.mode.clone();
                 let label = self.c.mode_label(&old, zh);
-                let running = app.is_running;
-                let source = source_label(&app.source, zh);
-                let size = app.size_mb;
                 let target = app.target.clone();
                 let mut mode = old.clone();
                 let table_clip = ui.clip_rect();
@@ -953,6 +1037,7 @@ impl Application {
                         |ui| {
                             let _combo = egui::ComboBox::from_id_salt((&key, "gpu"))
                                 .width(cell(2).width() - 8.0)
+                                .truncate()
                                 .selected_text(RichText::new(label).color(match &old {
                                     PreferenceMode::HighPerformance => {
                                         if ui.visuals().dark_mode {
@@ -1025,42 +1110,7 @@ impl Application {
                 }
                 presentation::cell_label(
                     ui,
-                    cell(3),
-                    egui::Label::new(
-                        RichText::new(if running {
-                            text(zh, "● 运行中", "● Running")
-                        } else {
-                            source
-                        })
-                        .small()
-                        .color(if running {
-                            GREEN
-                        } else {
-                            palette.muted
-                        }),
-                    )
-                    .halign(egui::Align::Min)
-                    .truncate(),
-                );
-                ui.put(
-                    cell(4),
-                    egui::Label::new(
-                        RichText::new(if size >= 1024.0 {
-                            format!("{:.1} GB", size / 1024.0)
-                        } else if size > 0.0 {
-                            format!("{size:.0} MB")
-                        } else {
-                            "—".into()
-                        })
-                        .small()
-                        .color(palette.secondary),
-                    )
-                    .halign(egui::Align::Max)
-                    .truncate(),
-                );
-                presentation::cell_label(
-                    ui,
-                    cell(5),
+                    path_rect,
                     egui::Label::new(
                         RichText::new(&path)
                             .monospace()
@@ -1090,6 +1140,17 @@ impl Application {
                     });
                 }
             }
+        });
+        #[cfg(test)]
+        ui.ctx().data_mut(|d| {
+            d.insert_temp(
+                egui::Id::new("table-scroll"),
+                (
+                    _scrolled.state.offset.y,
+                    (_scrolled.content_size.y - _scrolled.inner_rect.height()).max(0.0),
+                    _scrolled.inner_rect,
+                ),
+            )
         });
         // Render from the retained owner, not from whichever virtual row now
         // occupies its old position. Scroll/filter may remove the origin row.
@@ -1220,7 +1281,7 @@ impl Application {
             });
         }
         let mut candidate = ctx
-            .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
+            .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
             .unwrap_or_else(|| self.c.settings.clone());
         if ui.button(text(zh, "返回", "Back")).clicked() {
             self.settings_page = false;
@@ -1228,7 +1289,7 @@ impl Application {
         ui.add_space(8.0);
         ui.heading(text(zh, "语言与外观", "Language & appearance"));
         ui.add_space(6.0);
-        let reset = text(zh, "恢复默认", "Reset");
+        let mut scale_active = false;
         let system = text(zh, "跟随系统", "System");
         let light = text(zh, "浅色", "Light");
         let dark = text(zh, "深色", "Dark");
@@ -1272,79 +1333,21 @@ impl Application {
                 &text(zh, "界面缩放", "UI scale"),
                 &text(zh, "范围 80%–150%", "Range 80%–150%"),
                 |ui| {
-                    if ui.small_button(&reset).clicked() {
-                        candidate.ui_scale = 100;
-                    }
-                    ui.add(egui::Slider::new(&mut candidate.ui_scale, 80..=150).suffix("%"));
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.spacing_mut().interact_size.y = 18.0;
+                        ui.spacing_mut().slider_rail_height = 2.0;
+                        ui.spacing_mut().slider_width =
+                            (ui.available_width() - 92.0).clamp(70.0, 180.0);
+                        let slider = ui.add(
+                            egui::Slider::new(&mut candidate.ui_scale, 80..=150).show_value(false),
+                        );
+                        let number =
+                            ui.add(egui::DragValue::new(&mut candidate.ui_scale).range(80..=150));
+                        ui.label("%");
+                        scale_active = slider.dragged() || number.has_focus();
+                    });
                 },
             );
-            presentation::setting_row(
-                ui,
-                &text(zh, "字体大小", "Font size"),
-                &text(
-                    zh,
-                    "范围 11–20px，按比例调整",
-                    "11–20 px, scaled with the interface",
-                ),
-                |ui| {
-                    if ui.small_button(&reset).clicked() {
-                        candidate.font_size = 13;
-                    }
-                    ui.add(egui::Slider::new(&mut candidate.font_size, 11..=20).suffix(" px"));
-                },
-            );
-            for (id, label, value, mono) in [
-                (
-                    "ui-font",
-                    text(zh, "界面字体", "UI font"),
-                    &mut candidate.ui_font,
-                    false,
-                ),
-                (
-                    "mono-font",
-                    text(zh, "等宽字体", "Mono font"),
-                    &mut candidate.mono_font,
-                    true,
-                ),
-            ] {
-                presentation::setting_row(
-                    ui,
-                    &label,
-                    &text(
-                        zh,
-                        "从已安装字体选择，重启生效",
-                        "Installed fonts only; restart required",
-                    ),
-                    |ui| {
-                        if ui.small_button(&reset).clicked() {
-                            *value = if mono {
-                                AppSettings::default().mono_font
-                            } else {
-                                AppSettings::default().ui_font
-                            };
-                        }
-                        egui::ComboBox::from_id_salt(id)
-                            .selected_text(value.clone())
-                            .width(180.0)
-                            .show_ui(ui, |ui| {
-                                if let Some(fonts) = &self.fonts {
-                                    for font in fonts.iter().filter(|f| !mono || f.mono) {
-                                        ui.selectable_value(
-                                            value,
-                                            font.family.clone(),
-                                            &font.family,
-                                        );
-                                    }
-                                } else if ui
-                                    .button(text(zh, "读取字体列表", "Load font list"))
-                                    .clicked()
-                                {
-                                    self.fonts = Some(font::installed_fonts());
-                                }
-                            });
-                    },
-                );
-            }
         });
         ui.add_space(8.0);
         ui.heading(text(zh, "动画", "Animation"));
@@ -1401,7 +1404,7 @@ impl Application {
                                 "Off"
                             },
                         ))
-                        .width(180.0)
+                        .width(180.0_f32.min(ui.available_width().max(40.0)))
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut candidate.hardware_accel,
@@ -1432,7 +1435,7 @@ impl Application {
                              .map(|gpu|gpu.name.clone())
                              .unwrap_or_else(||text(zh,"已保存的显卡","Saved GPU"))
                      })
-                    .width(220.0)
+                     .width(220.0_f32.min(ui.available_width().max(40.0)))
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut candidate.render_gpu,
@@ -1468,31 +1471,7 @@ impl Application {
                 },
             );
         });
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if ui.button(text(zh, "保存并应用", "Save & apply")).clicked() {
-                self.persist_settings(candidate.clone(), ctx, frame);
-                // Failed saves keep the draft visible so the user can correct it.
-            }
-            if ui
-                .button(text(zh, "恢复外观默认值", "Reset appearance defaults"))
-                .clicked()
-            {
-                let defaults = AppSettings::default();
-                candidate.language = defaults.language;
-                candidate.theme = defaults.theme;
-                candidate.ui_scale = defaults.ui_scale;
-                candidate.font_size = defaults.font_size;
-                candidate.ui_font = defaults.ui_font;
-                candidate.mono_font = defaults.mono_font;
-                candidate.ui_animation = defaults.ui_animation;
-                self.persist_settings(candidate.clone(), ctx, frame);
-                candidate = self.c.settings.clone();
-            }
-        });
-        // Immediate-mode edits must survive until explicit Save without becoming runtime state.
-        // Store the editable tree in egui temp data; applied settings only change transactionally.
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), candidate));
+        self.autosave_settings(candidate, scale_active, ctx, frame);
         if self.restart_required {
             ui.colored_label(
                 Color32::from_rgb(210, 160, 50),
@@ -1503,12 +1482,36 @@ impl Application {
                 ),
             );
         }
-        if let Some(config) = &self.c.config {
-            if !config.diagnostics().is_empty() {
-                ui.colored_label(AMBER, text(zh,
-                    "配置读取异常；请检查后再保存，原有内容将保留备份。",
-                    "Configuration needs attention. Review before saving; original data is backed up."));
-            }
+    }
+    fn autosave_settings(
+        &mut self,
+        candidate: AppSettings,
+        editing_scale: bool,
+        ctx: &egui::Context,
+        frame: Option<&eframe::Frame>,
+    ) {
+        let edit = egui::Id::new("settings-edit");
+        let attempted = egui::Id::new("settings-last-attempt");
+        ctx.data_mut(|d| d.insert_temp(edit, candidate.clone()));
+        if candidate == self.c.settings {
+            ctx.data_mut(|d| {
+                d.remove::<AppSettings>(edit);
+                d.remove::<AppSettings>(attempted);
+            });
+            return;
+        }
+        if editing_scale
+            || ctx.data(|d| d.get_temp::<AppSettings>(attempted)).as_ref() == Some(&candidate)
+        {
+            return;
+        }
+        ctx.data_mut(|d| d.insert_temp(attempted, candidate.clone()));
+        self.persist_settings(candidate, ctx, frame);
+        if ctx.data(|d| d.get_temp::<AppSettings>(edit)).as_ref() == Some(&self.c.settings) {
+            ctx.data_mut(|d| {
+                d.remove::<AppSettings>(edit);
+                d.remove::<AppSettings>(attempted);
+            });
         }
     }
     fn persist_settings(
@@ -1546,7 +1549,6 @@ impl Application {
             self.restart_required |= restart;
             self.apply_settings(ctx)
         }
-        ctx.data_mut(|d| d.remove::<AppSettings>(egui::Id::new("settings-draft")));
     }
     fn dialogs(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
@@ -1735,6 +1737,34 @@ impl eframe::App for Application {
 impl Application {
     fn update_frame(&mut self, ctx: &egui::Context, frame: Option<&eframe::Frame>) {
         self.frames += 1;
+        if let Some(window) = frame {
+            let (size, maximized) = ctx.input(|i| {
+                (
+                    i.viewport().outer_rect.map(|r| r.size()),
+                    i.viewport().maximized.unwrap_or(false)
+                        || i.viewport().fullscreen.unwrap_or(false),
+                )
+            });
+            let signature = (
+                size.map(|v| (v.x as i32, v.y as i32)),
+                maximized,
+                ctx.pixels_per_point().to_bits(),
+            );
+            let key = egui::Id::new("native-window-shape");
+            if ctx.data(|d| d.get_temp::<(Option<(i32, i32)>, bool, u32)>(key)) != Some(signature) {
+                if let Err(error) = crate::platform::window::round_window(
+                    window,
+                    if maximized {
+                        0
+                    } else {
+                        (10.0 * ctx.pixels_per_point()).round() as i32
+                    },
+                ) {
+                    self.c.error = Some(error);
+                }
+                ctx.data_mut(|d| d.insert_temp(key, signature));
+            }
+        }
         if self.first_ui_ms.is_none() {
             self.first_ui_ms = Some(self.started.elapsed().as_secs_f64() * 1000.0)
         }
@@ -1745,6 +1775,9 @@ impl Application {
             }
         }
         self.receive(ctx);
+        if !self.background_blocked() && super::layout::resize_edges(ctx) {
+            self.modal_gesture = true;
+        }
         let batch_at_start = self.c.batch.is_some();
         let owned_at_start = self.background_blocked();
         let dialog_at_start = self.dialog_open();
@@ -1840,11 +1873,16 @@ impl Application {
                         });
                     } else {
                         let p = Palette::from_ui(ui);
-                        egui::Frame::NONE
+                        let _table_frame = egui::Frame::NONE
                             .fill(p.surface)
                             .stroke(egui::Stroke::new(1.0_f32, p.border))
                             .corner_radius(12)
+                            .inner_margin(8)
                             .show(ui, |ui| self.table(ui));
+                        #[cfg(test)]
+                        ctx.data_mut(|d| {
+                            d.insert_temp(egui::Id::new("table-frame"), _table_frame.response.rect)
+                        });
                     }
                 });
             });
@@ -1897,7 +1935,7 @@ fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, choices: &[(&str, &st
                 .map(|(_, label)| *label)
                 .unwrap_or(value),
         )
-        .width(300.0)
+        .width(300.0_f32.min(ui.available_width().max(40.0)))
         .show_ui(ui, |ui| {
             for (key, label) in choices {
                 ui.selectable_value(value, (*key).into(), *label);
@@ -1920,7 +1958,7 @@ fn apply_runtime(ctx: &egui::Context, settings: &AppSettings, system_animations:
     };
     ctx.all_styles_mut(|s| {
         presentation::style(s);
-        s.animation_time = if animate { 0.12 } else { 0.0 };
+        s.animation_time = if animate { 0.10 } else { 0.0 };
         for (id, font) in &mut s.text_styles {
             font.size = match id {
                 egui::TextStyle::Heading => size + 4.0,
@@ -1932,19 +1970,6 @@ fn apply_runtime(ctx: &egui::Context, settings: &AppSettings, system_animations:
     });
 }
 
-fn source_label(source: &AppSource, zh: bool) -> String {
-    match source {
-        AppSource::Registry => text(zh, "已安装", "Installed"),
-        AppSource::Shortcut => text(zh, "快捷方式", "Shortcut"),
-        AppSource::Steam => "Steam".into(),
-        AppSource::Folder => text(zh, "便携目录", "Portable"),
-        AppSource::GraphicsPreference => text(zh, "图形偏好", "Graphics"),
-        AppSource::Store => text(zh, "商店应用", "Store"),
-        AppSource::Other(s) if s == "已失效" => text(zh, "已失效", "Missing"),
-        AppSource::Other(s) if s == "不可访问" => text(zh, "不可访问", "Inaccessible"),
-        AppSource::Other(s) => s.clone(),
-    }
-}
 fn save_bmp(path: &Path, image: &egui::ColorImage) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?
@@ -1997,7 +2022,6 @@ mod tests {
             adapter: String::new(),
             device_type: String::new(),
             font_diagnostic: String::new(),
-            fonts: None,
             settings_page: false,
             confirm_cleanup: false,
             confirm_delete: None,
@@ -2583,7 +2607,12 @@ mod tests {
                             "tool wrapped off its original strip"
                         );
                     }
-                    assert!(app.header_probes.last().unwrap().right() < tools[0].left());
+                    let last_filter = app.header_probes.last().unwrap();
+                    assert!(
+                        last_filter.right() < tools[0].left()
+                            || last_filter.bottom() <= tools[0].top(),
+                        "responsive tools must not overlap filters"
+                    );
                     assert_eq!(app.header_probes.len(), 3);
                     for rect in &app.header_probes {
                         assert!(
@@ -2597,10 +2626,187 @@ mod tests {
                     );
                     for rows in app.row_probes.windows(2) {
                         assert!(
-                            (rows[1].rect.top() - rows[0].rect.top() - (font as f32 + 25.0)).abs()
+                            (rows[1].rect.top()
+                                - rows[0].rect.top()
+                                - (font as f32
+                                    + if rows[0].rect.width() < super::super::layout::NARROW {
+                                        41.0
+                                    } else {
+                                        25.0
+                                    }))
+                            .abs()
                                 < 0.1
                         );
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn portrait_edge_press_starts_native_resize_without_selecting_a_row() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        let before = app.c.selected.clone();
+        let run = |app: &mut Application, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(504.0, 896.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_frame(ctx, None),
+            )
+        };
+        run(&mut app, vec![]);
+        run(&mut app, vec![]);
+        let point = egui::pos2(2.0, 400.0);
+        let output = run(
+            &mut app,
+            vec![
+                egui::Event::PointerMoved(point),
+                egui::Event::PointerButton {
+                    pos: point,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+        assert!(output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&egui::ViewportCommand::BeginResize(
+                egui::ResizeDirection::West
+            )));
+        assert_eq!(app.c.selected, before);
+        assert!(app.c.batch.is_none());
+    }
+
+    #[test]
+    fn portrait_list_frame_contains_scroll_and_filtering_clamps_to_real_content() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        let run = |app: &mut Application| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(504.0, 896.0),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| app.update_frame(ctx, None),
+            )
+        };
+        run(&mut app);
+        run(&mut app);
+        let frame = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("table-frame")))
+            .unwrap();
+        let (_, _, viewport) = ctx
+            .data(|d| d.get_temp::<(f32, f32, egui::Rect)>(egui::Id::new("table-scroll")))
+            .unwrap();
+        assert!(frame.contains_rect(viewport));
+        assert!(
+            frame.bottom() <= 896.0 - 8.0,
+            "container must fit inside content panel"
+        );
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("test-list-offset"), 1_000_000.0_f32));
+        run(&mut app);
+        ctx.data_mut(|d| d.remove::<f32>(egui::Id::new("test-list-offset")));
+        run(&mut app);
+        run(&mut app);
+        let (offset, max, _) = ctx
+            .data(|d| d.get_temp::<(f32, f32, egui::Rect)>(egui::Id::new("table-scroll")))
+            .unwrap();
+        assert!(offset <= max + 0.1);
+        for (query, expected) in [("00001", 1), ("no-such-portrait-app", 0)] {
+            app.c.search = query.into();
+            app.c.refilter();
+            assert_eq!(app.c.visible.len(), expected);
+            for _ in 0..3 {
+                run(&mut app);
+            }
+            let (offset, max, _) = ctx
+                .data(|d| d.get_temp::<(f32, f32, egui::Rect)>(egui::Id::new("table-scroll")))
+                .unwrap();
+            assert_eq!(max, 0.0);
+            assert_eq!(
+                offset, 0.0,
+                "short/empty list must not retain surplus scrollbar range"
+            );
+        }
+    }
+
+    #[test]
+    fn portrait_gpu_controls_stay_inside_their_cell_at_narrow_widths() {
+        for width in [240.0, 360.0, 504.0, 940.0] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            for _ in 0..3 {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, 896.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                );
+            }
+            for row in &app.row_probes {
+                let combo = row.combo.as_ref().unwrap();
+                assert!(
+                    combo.rect.right() <= row.clip.right() + 0.1,
+                    "{width}: {:?} exceeds {:?}",
+                    combo.rect,
+                    row.clip
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn portrait_pages_hide_removed_columns_and_manual_font_controls() {
+        for settings in [false, true] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.settings_page = settings;
+            let run = |app: &mut Application| {
+                ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(504.0, 896.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                )
+            };
+            run(&mut app);
+            let output = run(&mut app);
+            for shape in &output.shapes {
+                if let egui::Shape::Text(t) = &shape.shape {
+                    assert!(
+                        ![
+                            "Source",
+                            "Size",
+                            "Font size",
+                            "UI font",
+                            "Mono font",
+                            "Save & apply",
+                            "Reset appearance defaults",
+                            "Reset"
+                        ]
+                        .contains(&t.galley.job.text.as_str()),
+                        "obsolete UI: {}",
+                        t.galley.job.text
+                    );
                 }
             }
         }
@@ -2675,14 +2881,7 @@ mod tests {
                 run(&mut app);
                 let output = run(&mut app);
                 if settings {
-                    text_position(
-                        &output,
-                        if zh {
-                            "保存并应用"
-                        } else {
-                            "Save & apply"
-                        },
-                    );
+                    text_position(&output, if zh { "渲染 GPU" } else { "Rendering GPU" });
                 }
                 for shape in &output.shapes {
                     if let egui::Shape::Text(t) = &shape.shape {
@@ -2791,7 +2990,7 @@ mod tests {
     }
 
     #[test]
-    fn restoration_settings_groups_keep_drafts_and_back_navigation() {
+    fn portrait_settings_autosave_keeps_back_navigation_and_tools_reachable() {
         let ctx = egui::Context::default();
         let mut app = fixture();
         app.settings_page = true;
@@ -2806,16 +3005,13 @@ mod tests {
         );
         let mut draft = app.c.settings.clone();
         draft.theme = "light".into();
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), draft));
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-edit"), draft));
         production_click(&mut app, &ctx, back, egui::PointerButton::Primary);
         assert!(!app.settings_page);
-        assert_eq!(app.c.settings.theme, "system");
-        assert_eq!(
-            ctx.data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
-                .unwrap()
-                .theme,
-            "light"
-        );
+        assert_eq!(app.c.settings.theme, "light");
+        assert!(ctx
+            .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
+            .is_none());
         assert!(!app.c.busy);
         production_frame(&mut app, &ctx, vec![]);
         production_frame(&mut app, &ctx, vec![]);
@@ -2830,14 +3026,14 @@ mod tests {
     }
 
     #[test]
-    fn restoration_settings_failed_save_preserves_the_editable_draft() {
+    fn portrait_autosave_failure_keeps_edit_without_retrying_each_frame() {
         let ctx = egui::Context::default();
         let mut app = fixture();
         app.settings_page = true;
         app.c.config_failure = true;
         let mut draft = app.c.settings.clone();
         draft.theme = "light".into();
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), draft));
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-edit"), draft));
         let run = |app: &mut Application, events: Vec<egui::Event>| {
             ctx.run(
                 egui::RawInput {
@@ -2855,17 +3051,49 @@ mod tests {
         let output = run(&mut app, vec![]);
         text_position(&output, "Animation");
         text_position(&output, "Hardware acceleration & rendering");
-        let save = text_position(&output, "Save & apply");
-        run(&mut app, pointer(save, egui::PointerButton::Primary, true));
-        run(&mut app, pointer(save, egui::PointerButton::Primary, false));
         assert!(app.c.error.is_some());
         assert_eq!(app.c.settings.theme, "system");
         assert_eq!(
-            ctx.data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-draft")))
+            ctx.data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
                 .unwrap()
                 .theme,
             "light"
         );
+        app.c.error = None;
+        app.c.config_failure = false;
+        run(&mut app, vec![]);
+        assert_eq!(
+            app.c.settings.theme, "system",
+            "failed edit must not automatically retry"
+        );
+        assert!(app.c.error.is_none());
+        let mut corrected = app.c.settings.clone();
+        corrected.theme = "dark".into();
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-edit"), corrected));
+        run(&mut app, vec![]);
+        assert_eq!(app.c.settings.theme, "dark");
+    }
+
+    #[test]
+    fn portrait_autosave_has_no_initial_write_and_defers_scale_until_drag_end() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        app.c.config_failure = true;
+        let initial = app.c.settings.clone();
+        app.autosave_settings(initial.clone(), false, &ctx, None);
+        assert!(
+            app.c.error.is_none(),
+            "unchanged settings must not attempt a write"
+        );
+        let mut edited = initial.clone();
+        edited.ui_scale = 115;
+        app.autosave_settings(edited.clone(), true, &ctx, None);
+        assert_eq!(app.c.settings, initial);
+        assert!(app.c.error.is_none());
+        app.c.config_failure = false;
+        app.autosave_settings(edited.clone(), false, &ctx, None);
+        assert_eq!(app.c.settings, edited);
+        assert!(!app.restart_required);
     }
 
     #[test]

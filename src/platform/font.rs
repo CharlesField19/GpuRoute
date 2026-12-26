@@ -118,7 +118,7 @@ pub struct FontChoice {
 }
 
 /// Enumerate actual font faces, including TTC indices, without retaining their bytes.
-/// Used to resolve selected startup faces and to populate the settings selector;
+/// Used to resolve automatic startup faces;
 /// unrelated font bytes are mapped temporarily, then released, never retained.
 pub fn installed_fonts() -> Vec<FontChoice> {
     let mut directories = vec![std::env::var_os("WINDIR")
@@ -197,10 +197,12 @@ pub fn selected_fonts(ui: &str, mono: &str) -> &'static SelectedFontData {
                     let fallback = if index == 0 { "Segoe UI" } else { "Consolas" };
                     let choice = installed
                         .iter()
+                        .filter(|f| index == 0 || f.mono)
                         .find(|f| f.family.eq_ignore_ascii_case(name))
                         .or_else(|| {
                             installed
                                 .iter()
+                                .filter(|f| index == 0 || f.mono)
                                 .find(|f| f.family.eq_ignore_ascii_case(fallback))
                         })
                         .ok_or_else(|| format!("Installed font unavailable: {name}"))?
