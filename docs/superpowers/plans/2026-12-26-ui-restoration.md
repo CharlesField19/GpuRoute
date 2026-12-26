@@ -10,6 +10,12 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-ui-restoration-design.md`
 
+Execution choice: user approved the plan in the inline card and selected direct
+implementation in this session. The existing linked worktree is reused on
+`fix/restore-legacy-ui`; published branches/tags/assets are untouched. A native
+screenshot additionally demonstrated incorrect weight-700 default font selection;
+`src/platform/font.rs` receives a narrow normal-weight ranking fix and regression.
+
 ## Global Constraints
 
 - Restore the original interface, not a fresh design: `ui/main_window.py`, `ui/widgets.py`, `ui/theme.py`, `ui/settings_page.py` are authoritative.

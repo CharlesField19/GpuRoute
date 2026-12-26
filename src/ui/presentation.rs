@@ -88,6 +88,19 @@ pub fn style(style: &mut egui::Style) {
     style.spacing.interact_size.y = 28.0;
 }
 
+pub fn cell_label(ui: &mut egui::Ui, rect: egui::Rect, label: egui::Label) -> egui::Response {
+    ui.scope_builder(
+        egui::UiBuilder::new()
+            .max_rect(rect)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(rect));
+            ui.add(label)
+        },
+    )
+    .inner
+}
+
 pub fn section(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
     let p = Palette::from_ui(ui);
     egui::Frame::NONE
@@ -110,23 +123,38 @@ pub fn setting_row(
     egui::Frame::NONE
         .inner_margin(egui::Margin::symmetric(16, 10))
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                let width = ui.available_width();
-                let controls = (width * 0.45).clamp(180.0, 280.0);
-                ui.allocate_ui_with_layout(
-                    egui::vec2((width - controls - 14.0).max(80.0), 42.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.label(title);
-                        ui.label(egui::RichText::new(description).small().color(p.muted));
-                    },
-                );
-                ui.allocate_ui_with_layout(
-                    egui::vec2(controls, 42.0),
-                    egui::Layout::right_to_left(egui::Align::Center),
-                    control,
-                );
-            });
+            let width = ui.available_width();
+            let controls = (width * 0.45).clamp(180.0, 360.0);
+            let height = (ui.text_style_height(&egui::TextStyle::Body) * 2.0 + 8.0).max(42.0);
+            let (row, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+            let left = egui::Rect::from_min_max(
+                row.min,
+                egui::pos2(row.right() - controls - 14.0, row.bottom()),
+            );
+            let right =
+                egui::Rect::from_min_max(egui::pos2(row.right() - controls, row.top()), row.max);
+            ui.scope_builder(
+                egui::UiBuilder::new()
+                    .max_rect(left)
+                    .layout(egui::Layout::top_down(egui::Align::Min)),
+                |ui| {
+                    ui.set_clip_rect(ui.clip_rect().intersect(left));
+                    ui.add(egui::Label::new(title).truncate());
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(description).small().color(p.muted))
+                            .truncate(),
+                    );
+                },
+            );
+            ui.scope_builder(
+                egui::UiBuilder::new()
+                    .max_rect(right)
+                    .layout(egui::Layout::right_to_left(egui::Align::Center)),
+                |ui| {
+                    ui.set_clip_rect(ui.clip_rect().intersect(right));
+                    control(ui);
+                },
+            );
         });
     ui.painter().line_segment(
         [ui.min_rect().left_bottom(), ui.min_rect().right_bottom()],

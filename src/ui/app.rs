@@ -917,7 +917,8 @@ impl Application {
                 } else {
                     Icon::App.paint(ui.painter(), cell(0), CYAN);
                 }
-                ui.put(
+                presentation::cell_label(
+                    ui,
                     cell(1),
                     egui::Label::new(&app.name)
                         .halign(egui::Align::Min)
@@ -1071,7 +1072,8 @@ impl Application {
                 if mode != old {
                     actions.push((key.clone(), mode));
                 }
-                ui.put(
+                presentation::cell_label(
+                    ui,
                     cell(3),
                     egui::Label::new(
                         RichText::new(if running {
@@ -1105,7 +1107,8 @@ impl Application {
                     .halign(egui::Align::Max)
                     .truncate(),
                 );
-                ui.put(
+                presentation::cell_label(
+                    ui,
                     cell(5),
                     egui::Label::new(
                         RichText::new(&path)
@@ -1751,6 +1754,7 @@ impl Application {
                 self.c.error = None;
                 self.c.search.clear();
                 self.c.refilter();
+                self.settings_page = self.options.screenshot_settings;
                 self.smoke_stage = 2;
                 ctx.request_repaint();
             }
@@ -2724,6 +2728,10 @@ mod tests {
         let output = production_frame(&mut app, &ctx, vec![]);
         let back = text_position(&output, "Back");
         text_position(&output, "Language & appearance");
+        assert!(
+            text_position(&output, "English").x > 700.0,
+            "settings controls must stay on the right, clear of descriptions"
+        );
         let mut draft = app.c.settings.clone();
         draft.theme = "light".into();
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("settings-draft"), draft));
