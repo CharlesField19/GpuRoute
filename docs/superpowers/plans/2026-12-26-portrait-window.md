@@ -6,6 +6,10 @@
 **Spec:** `docs/superpowers/specs/2026-12-26-portrait-window-design.md` (approved via card).
 **Execution:** User explicitly chose direct implementation in this session. No delegation or further execution-mode choice.
 
+## Execution outcome
+
+Implemented locally in `a301f14` and `79766c7`; final package is `artifacts/portrait-r4-candidate/GpuRoute-v1.1.1-Setup.exe`. Exact-build checks and limitations are recorded in `docs/portrait-window-validation.md`. The checklist below is the original plan, not a claim that every manual acceptance item passed: 80%/150% native capture was blocked by foreground permission, and manual edge dragging, snapping/DPI and installation acceptance remain unverified. User subsequently requested small targeted tests only; no further broad testing will be added.
+
 ## Global Constraints
 
 - Default portrait 9:16 fitted to work area, freely resizable; no graphs or tree UI.
