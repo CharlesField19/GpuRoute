@@ -123,6 +123,42 @@ explicit Rust transactional Save, capability/diagnostic footer, and a conditiona
 selection action strip. Failure/missing-GPU indicators in demo screenshots are
 intentional mock data and injected-failure coverage, not real registry errors.
 
+## User screenshot feedback — r4 (current preview)
+
+The user requested removing the bottom “Operation failures” drawer and the
+selection/bulk-action row below All / Assigned / Unassigned. These visible
+elements are removed. Batch preference/delete actions remain in the existing
+right-click menu, with frozen selection, confirmation and cancellation semantics
+unchanged. Transient busy Cancel and conditional missing-record cleanup remain
+available; selecting rows alone no longer creates another toolbar row. Actual
+error messages and scan warnings remain visible; diagnostic state is not erased.
+
+Production input tests now invoke batch assignment and delete confirmation from
+the real context menu instead of removed toolbar buttons. A new frame regression
+asserts no extra row on selection, no failure drawer, and preserved error/scan
+warning visibility. r3 screenshots/metrics above predate this user-requested
+change; new r4 evidence is required before showing the updated preview.
+
+### Completed r4 checks
+
+- SHA256: `7ADC81DCAA1225A164D900D35A7B3B829F6C2F0DBA90F35C40C58E8D4B703A5E`.
+- Format, locked all-target tests (**58 library + 40 binary passed**, one existing
+  manual diagnostic ignored), strict Clippy and release build passed. Logs:
+  `artifacts/ui-restoration-r4-{tests,clippy,build}.log`.
+- EXE **13,605,376 bytes**; runtime **18,684,956 bytes**. Staged/ZIP mock smoke
+  passed in `artifacts/ui-restoration-r4-candidate`.
+- Ten mock samples for each hardware/WARP backend plus separate idle checks
+  passed. Observed maximum private commit: hardware **154,984,448 bytes** and WARP
+  **134,635,520 bytes**, both below 150 MiB. Hardware memory headroom remains small.
+  Exact-build record: `artifacts/ui-restoration-r4-ui/summary.json`.
+- Visually checked `artifacts/ui-restoration-r4-ui/hardware-0/application.png`:
+  selected-row highlight remains, but the extra selection action strip and bottom
+  operation-failure drawer are absent. No production writes, installer execution,
+  push/tag/release performed. User visual confirmation is still outstanding.
+- The extended 100/1,000/10,000 matrix and separate settings screenshots are from
+  r3, not rerun for r4; r4 evidence above is limited to its full automated suite,
+  packaged smoke and 5,000-row repeated renderer/idle checks.
+
 All checks use mock stores / isolated preview. The original v1.1.0 exact-build
 evidence is historical and does not attest this build. No production preferences
 or configuration were written, no real apps launched, no installer executed,

@@ -648,7 +648,7 @@ impl Application {
                         .iter()
                         .filter(|a| matches!(&a.source,AppSource::Other(s)if s=="已失效"))
                         .count();
-                    if self.c.busy || !self.c.selected.is_empty() || missing > 0 {
+                    if self.c.busy || missing > 0 {
                         ui.horizontal_wrapped(|ui| {
                             if self.c.busy && {
                                 let cancel = ui
@@ -686,41 +686,6 @@ impl Application {
                                     .clicked()
                             {
                                 self.confirm_cleanup = true
-                            }
-                            if !self.c.selected.is_empty() {
-                                ui.label(format!(
-                                    "{} {}",
-                                    self.c.selected.len(),
-                                    text(zh, "已选择", "selected")
-                                ));
-                                for (mode, ch, en) in [
-                                    (PreferenceMode::HighPerformance, "高性能", "High"),
-                                    (PreferenceMode::PowerSaving, "节能", "Power"),
-                                    (PreferenceMode::Default, "重置 GPU", "Reset GPU"),
-                                ] {
-                                    if ui
-                                        .add_enabled(writable, egui::Button::new(text(zh, ch, en)))
-                                        .clicked()
-                                    {
-                                        let keys: Vec<_> =
-                                            self.c.selected.iter().cloned().collect();
-                                        self.c.start_batch(&keys, BatchAction::Assign(mode));
-                                    }
-                                }
-                                if ui
-                                    .add_enabled(
-                                        writable,
-                                        egui::Button::new(text(
-                                            zh,
-                                            "删除完整记录",
-                                            "Delete full records",
-                                        )),
-                                    )
-                                    .clicked()
-                                {
-                                    self.confirm_delete =
-                                        Some(self.c.selected.iter().cloned().collect())
-                                }
                             }
                         });
                     }
@@ -1929,19 +1894,9 @@ impl Application {
                         }
                     });
                 }
-                for (label, warnings) in [
-                    (
-                        text(self.zh(), "扫描警告", "Scan warnings"),
-                        &self.c.warnings,
-                    ),
-                    (
-                        text(self.zh(), "操作失败", "Operation failures"),
-                        &self.c.operation_warnings,
-                    ),
-                ] {
-                    if warnings.is_empty() {
-                        continue;
-                    }
+                let warnings = &self.c.warnings;
+                if !warnings.is_empty() {
+                    let label = text(self.zh(), "扫描警告", "Scan warnings");
                     egui::CollapsingHeader::new(format!("{label} ({})", warnings.len())).show(
                         ui,
                         |ui| {
@@ -2476,14 +2431,38 @@ mod tests {
         app.c.search = "设计工具".into();
         app.c.refilter();
         run(&mut app, &ctx, vec![]);
-        let output = run(
+        run(
             &mut app,
             &ctx,
             vec![key(egui::Key::A, egui::Modifiers::CTRL)],
         );
         assert_eq!(app.c.selected.len(), 1250);
         let filters = app.c.filter_count;
-        press(&mut app, &ctx, text_position(&output, "High"));
+        let row = app.row_probes[0].name.rect.center();
+        run(
+            &mut app,
+            &ctx,
+            pointer(row, egui::PointerButton::Secondary, true),
+        );
+        run(
+            &mut app,
+            &ctx,
+            pointer(row, egui::PointerButton::Secondary, false),
+        );
+        let output = run(&mut app, &ctx, vec![]);
+        let mode_label = app.c.mode_label(&PreferenceMode::HighPerformance, false);
+        let menu_option = output
+            .shapes
+            .iter()
+            .rev()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text == mode_label => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                _ => None,
+            })
+            .unwrap();
+        press(&mut app, &ctx, menu_option);
         assert_eq!(app.c.batch.as_ref().unwrap().total, 1250);
         app.c.step_batch(32);
         assert_eq!(app.c.batch.as_ref().unwrap().completed, 32);
@@ -2719,6 +2698,41 @@ mod tests {
     }
 
     #[test]
+    fn restoration_selection_has_no_extra_toolbar_or_failure_drawer() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        production_frame(&mut app, &ctx, vec![]);
+        production_frame(&mut app, &ctx, vec![]);
+        let top = app.row_probes[0].rect.top();
+        app.c.selected.insert(app.c.apps[0].target.identity());
+        app.c
+            .operation_warnings
+            .push("synthetic record detail".into());
+        app.c.error = Some("Synthetic failure stays visible".into());
+        app.c.warnings.push("synthetic scan warning".into());
+        production_frame(&mut app, &ctx, vec![]);
+        let output = production_frame(&mut app, &ctx, vec![]);
+        assert!((app.row_probes[0].rect.top() - top).abs() < 0.1);
+        text_position(&output, "Synthetic failure stays visible");
+        text_position(&output, "Scan warnings (1)");
+        for shape in &output.shapes {
+            if let egui::Shape::Text(t) = &shape.shape {
+                let label = &t.galley.job.text;
+                assert!(!label.contains("Operation failures"));
+                assert!(![
+                    "1 selected",
+                    "High",
+                    "Power",
+                    "Reset GPU",
+                    "Delete full records"
+                ]
+                .contains(&label.as_str()));
+            }
+        }
+        assert_eq!(app.c.operation_warnings, vec!["synthetic record detail"]);
+    }
+
+    #[test]
     fn restoration_settings_groups_keep_drafts_and_back_navigation() {
         let ctx = egui::Context::default();
         let mut app = fixture();
@@ -2841,8 +2855,8 @@ mod tests {
         let selected = app.c.apps[0].target.identity();
         app.c.selected.insert(selected.clone());
         production_frame(&mut app, &ctx, vec![]);
-        let output = production_frame(&mut app, &ctx, vec![]);
-        let high = text_position(&output, "High");
+        production_frame(&mut app, &ctx, vec![]);
+        let high = app.header_probes[1].center();
         let row = app.row_probes[0].name.rect.center();
         production_click(&mut app, &ctx, row, egui::PointerButton::Secondary);
         assert!(app.context.is_some());
@@ -2857,8 +2871,13 @@ mod tests {
             .store
             .write(&target, "GpuPreference=1;")
             .unwrap();
+        app.scroll_to = Some(0);
+        production_frame(&mut app, &ctx, vec![]);
+        production_frame(&mut app, &ctx, vec![]);
+        let row = app.row_probes[0].name.rect.center();
+        production_click(&mut app, &ctx, row, egui::PointerButton::Secondary);
         let output = production_frame(&mut app, &ctx, vec![]);
-        let delete = text_position(&output, "Delete full records");
+        let delete = text_position(&output, "Delete full record (including extra flags)");
         production_click(&mut app, &ctx, delete, egui::PointerButton::Primary);
         assert_eq!(app.confirm_delete, Some(vec![selected]));
         production_frame(
@@ -2877,11 +2896,24 @@ mod tests {
             Some("GpuPreference=1;")
         );
         if app.confirm_delete.is_none() {
+            // Keyboard focus may animate the list to a previously focused row.
+            // Pin the test viewport while reopening the original target's menu.
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("test-list-offset"), 0.0_f32));
+            ctx.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+            app.scroll_to = Some(0);
+            production_frame(&mut app, &ctx, vec![]);
+            production_frame(&mut app, &ctx, vec![]);
+            let row = app.row_probes[0].name.rect.center();
+            production_click(&mut app, &ctx, row, egui::PointerButton::Secondary);
             let output = production_frame(&mut app, &ctx, vec![]);
             production_click(
                 &mut app,
                 &ctx,
-                text_position(&output, "Delete full records"),
+                text_position(&output, "Delete full record (including extra flags)"),
                 egui::PointerButton::Primary,
             );
         }
