@@ -67,8 +67,8 @@ function Assert-CandidateZip([string]$Zip, $Files) {
 }
 function Get-CandidateCompilerHash { 'F02FA0E5F237B47D7ED1EDAE9B991866EC94FE02AF61EB6A73E94F92FE8E0604' }
 function Get-CandidateInstallerScript { (Resolve-Path -LiteralPath "$PSScriptRoot\..\installer\GpuRoute.iss").Path }
-function Get-CandidateInstallerArguments([string]$PackageDirectory, [string]$Version = '1.1.0') {
-    if ($Version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed installer version' }
+function Get-CandidateInstallerArguments([string]$PackageDirectory, [string]$Version = '1.1.3') {
+    if ($Version -notin @('1.1.0','1.1.1','1.1.3')) { throw 'Unreviewed installer version' }
     $root=(Resolve-Path -LiteralPath $PackageDirectory).Path
     $runtime=Join-Path $root 'GpuRoute'
     $script=Get-CandidateInstallerScript
@@ -76,7 +76,7 @@ function Get-CandidateInstallerArguments([string]$PackageDirectory, [string]$Ver
 }
 function Assert-InstallerCompile([string]$PackageDirectory, $Manifest, $Tools) {
     $version=[string]$Manifest.version
-    if ($version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed package version' }
+    if ($version -notin @('1.1.0','1.1.1','1.1.3')) { throw 'Unreviewed package version' }
     $record=Get-Content -LiteralPath (Join-Path $PackageDirectory 'installer-compile.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-CandidateHash (Join-Path $PackageDirectory 'manifest.json') $record.runtime_manifest_sha256
     Assert-RuntimeManifest $record.runtime_files $Manifest.runtime_files
@@ -92,7 +92,7 @@ function Assert-InstallerCompile([string]$PackageDirectory, $Manifest, $Tools) {
 function Assert-PackageIdentity([string]$PackageDirectory, $Ui, $Tools) {
     $manifest=Get-Content -LiteralPath (Join-Path $PackageDirectory 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $version=[string]$manifest.version
-    if ($version -notin @('1.1.0','1.1.1')) { throw 'Unreviewed package version' }
+    if ($version -notin @('1.1.0','1.1.1','1.1.3')) { throw 'Unreviewed package version' }
     if ($Ui.sha256 -ne $manifest.sha256 -or $Ui.runtime_bytes -ne $manifest.runtime_bytes) { throw 'UI/package build mismatch' }
     Assert-RuntimeManifest $Ui.runtime_files $manifest.runtime_files
     Assert-RuntimeManifest (Get-RuntimeIdentity (Join-Path $PackageDirectory 'GpuRoute')) $manifest.runtime_files

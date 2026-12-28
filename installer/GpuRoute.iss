@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.1.3"
 #endif
 #ifndef RuntimeSource
   #define RuntimeSource "..\dist\GpuRoute"
@@ -11,6 +11,8 @@
 [Setup]
 AppId={{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}
 AppName=GpuRoute
+AppVerName=GpuRoute {#AppVersion}
+UninstallDisplayName=GpuRoute {#AppVersion}
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}.0
 AppPublisher=GpuRoute

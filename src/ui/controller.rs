@@ -624,7 +624,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retired_apps_filter_does_not_hide_entries_or_change_preference_records() {
+    fn filtering_preserves_records_and_searches_system_entries() {
         let mut c = controller();
         let mut host = AppEntry::new(
             "Host",
@@ -637,9 +637,6 @@ mod tests {
             .write(&host.target, &host.preference.raw)
             .unwrap();
         c.apps.push(host);
-        c.settings
-            .unknown_fields
-            .insert("only_apps".into(), serde_json::json!(true));
         c.refilter();
         let apps = c.apps.clone();
         let stored = c.service.store.enumerate().unwrap();

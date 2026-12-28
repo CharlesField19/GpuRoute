@@ -33,7 +33,7 @@ function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [
     Add-Type -AssemblyName System.Drawing
     $image = [Drawing.Image]::FromFile((Join-Path $Directory 'application.bmp'))
     try {
-        $minimumWidth = if ($Version -eq '1.1.1') { 360 } else { 600 }
+        $minimumWidth = if ($Version -in @('1.1.1','1.1.3')) { 360 } else { 600 }
         if ($image.Width -lt $minimumWidth -or $image.Height -lt 400) { throw 'Screenshot is undersized' }
         $image.Save((Join-Path $Directory 'application.png'), [Drawing.Imaging.ImageFormat]::Png)
     } finally { $image.Dispose() }

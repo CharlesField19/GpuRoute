@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 & "$PSScriptRoot\collect-third-party.ps1" -Output $WorkDirectory
 $inventory = Get-Content -LiteralPath (Join-Path $WorkDirectory 'inventory.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $text = New-Object Text.StringBuilder
-$null = $text.AppendLine('GpuRoute 1.1.0 - license and third-party notices')
+$null = $text.AppendLine("GpuRoute $($inventory.package_version) - license and third-party notices")
 $null = $text.AppendLine('Conservative Windows dependency superset, including build tools. No Windows fonts redistributed.')
 $null = $text.AppendLine((Get-Content -LiteralPath "$PSScriptRoot\..\LICENSE" -Raw -Encoding UTF8))
 foreach ($package in $inventory.packages) {

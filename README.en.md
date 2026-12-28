@@ -85,7 +85,6 @@ GpuRoute includes these interface options:
 - Simplified Chinese and English;
 - Light, dark, or system theme;
 - Interface scaling;
-- Font size and font selection;
 - Menu, combo box, and tooltip animations (applied immediately);
 - Hardware acceleration;
 - GPU used for rendering the interface.
@@ -93,7 +92,7 @@ GpuRoute includes these interface options:
 ## How to use
 
 1. Download a Windows build from GitHub Releases;
-2. Launch GpuRoute and wait for the app scan to finish;
+2. Launch an installed shortcut or `GpuRoute-live.cmd` from the portable folder and wait for the app scan to finish;
 3. Search for or locate the app you want to configure;
 4. Under its graphics preference, choose System default, Power saving, High performance, or a specific GPU;
 5. The preference is saved automatically to Windows graphics settings;
@@ -109,11 +108,11 @@ Download a Windows build from GitHub **Releases**:
 
 | File | Description |
 | :--- | :--- |
-| `GpuRoute-v1.0.3-win64.exe` | Portable single-file build; download and run |
-| `GpuRoute-v1.0.3-win64-portable.zip` | Portable folder build; extract and run |
-| `GpuRoute-v1.0.3-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
+| `GpuRoute-v1.1.3-win64.exe` | Standalone executable; opens a mock preview by default. Use `--live` to manage real applications |
+| `GpuRoute-v1.1.3-win64-portable.zip` | Portable folder; extract and run `GpuRoute-live.cmd` |
+| `GpuRoute-v1.1.3-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
 
-[Download GpuRoute v1.0.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.3)
+[Download GpuRoute v1.1.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.1.3)
 
 Scan errors are reported as warnings. Inaccessible files and offline volumes are not treated as invalid cleanup candidates. Closing waits for cooperative scan cancellation; an active system query may take a few seconds to finish.
 

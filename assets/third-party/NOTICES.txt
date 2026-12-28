@@ -1,4 +1,4 @@
-GpuRoute 1.1.0 - license and third-party notices
+GpuRoute 1.1.3 - license and third-party notices
 Conservative Windows dependency superset, including build tools. No Windows fonts redistributed.
 MIT License
 

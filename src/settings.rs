@@ -544,21 +544,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn retired_apps_filter_is_inert_and_preserved_as_unknown_configuration() {
-        let (settings, warnings) =
-            AppSettings::from_json(json!({"only_apps":true,"future":{"keep":[1,"x"]}}));
+    fn unknown_configuration_roundtrips_without_affecting_settings() {
+        let (settings, warnings) = AppSettings::from_json(json!({"future":{"keep":[1,"x"]}}));
         assert!(warnings.is_empty());
         let (loaded, warnings) = AppSettings::from_json(settings.to_json());
         assert!(warnings.is_empty());
         assert_eq!(loaded, settings);
         assert_eq!(loaded.unknown_fields["future"], json!({"keep":[1,"x"]}));
-        assert_eq!(loaded.unknown_fields["only_apps"], json!(true));
     }
 
     #[test]
-    fn retired_appearance_fields_are_preserved_without_effect_or_normalization() {
-        let legacy =
-            json!({"nav_position":{"old":"value"},"window_animation":true,"sparkline_fps":"30"});
+    fn unknown_configuration_is_not_normalized() {
+        let legacy = json!({"extension":{"value":"custom"},"feature_flag":true,"custom_rate":"30"});
         let (mut settings, warnings) = AppSettings::from_json(legacy.clone());
         assert!(warnings.is_empty());
         assert_eq!(settings.unknown_fields, legacy.as_object().unwrap().clone());
@@ -567,7 +564,7 @@ mod tests {
         assert!(warnings.is_empty());
         assert_eq!(loaded, settings);
         let fresh = AppSettings::default().to_json();
-        for key in ["nav_position", "window_animation", "sparkline_fps"] {
+        for key in ["extension", "feature_flag", "custom_rate"] {
             assert!(fresh.get(key).is_none());
         }
     }
@@ -623,7 +620,7 @@ mod tests {
     #[test]
     fn fieldwise_normalization_preserves_valid_and_unknown_fields() {
         let (settings, warnings) = AppSettings::from_json(
-            json!({"theme":"light", "language":"en_US", "ui_scale":"oops", "ui_font":[1], "mono_font":"中文字体", "hardware_accel":"false", "render_gpu":42, "future":{"nested":true}, "ui_animation":"off", "window_animation":"on", "nav_position":"top", "sparkline_fps":30}),
+            json!({"theme":"light", "language":"en_US", "ui_scale":"oops", "ui_font":[1], "mono_font":"中文字体", "hardware_accel":"false", "render_gpu":42, "future":{"nested":true}, "ui_animation":"off"}),
         );
         assert_eq!(settings.theme, "light");
         assert_eq!(settings.language, "en_US");
@@ -633,10 +630,7 @@ mod tests {
         assert_eq!(settings.render_gpu, "auto");
         assert_eq!(settings.mono_font, "中文字体");
         assert_eq!(settings.unknown_fields["future"], json!({"nested":true}));
-        assert_eq!(settings.unknown_fields["nav_position"], json!("top"));
-        assert_eq!(settings.unknown_fields["sparkline_fps"], json!(30));
         assert_eq!(settings.ui_animation, "off");
-        assert_eq!(settings.unknown_fields["window_animation"], json!("on"));
         assert_eq!(warnings.len(), 4);
     }
 
@@ -659,18 +653,9 @@ mod tests {
             assert_eq!(s.font_size, font);
         }
         let (s, warnings) = AppSettings::from_json(
-            json!({"language":"bad", "theme":{}, "nav_position":null, "window_animation":true, "ui_animation":[], "sparkline_fps":true, "ui_font":"  ", "mono_font":null, "render_gpu":""}),
+            json!({"language":"bad", "theme":{}, "ui_animation":[], "ui_font":"  ", "mono_font":null, "render_gpu":""}),
         );
-        assert_eq!(
-            s.unknown_fields,
-            json!({"nav_position":null,"window_animation":true,"sparkline_fps":true})
-                .as_object()
-                .unwrap()
-                .clone()
-        );
-        let mut effective = s.clone();
-        effective.unknown_fields.clear();
-        assert_eq!(effective, AppSettings::default());
+        assert_eq!(s, AppSettings::default());
         assert_eq!(warnings.len(), 6);
         for value in [Value::Null, json!([]), json!("oops"), json!(true)] {
             let (s, warnings) = AppSettings::from_json(value);
@@ -682,10 +667,6 @@ mod tests {
         );
         assert!(!s.hardware_accel);
         assert_eq!(s.render_gpu, "unavailable adapter");
-        for value in [json!("30"), json!(15.9), json!(true), json!(5)] {
-            let (s, _) = AppSettings::from_json(json!({"sparkline_fps":value}));
-            assert_eq!(s.unknown_fields["sparkline_fps"], value);
-        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-GpuRoute 1.1.1 LOCAL PREVIEW BUILD - NOT PUBLISHED
+GpuRoute 1.1.3 - Windows x64
 
 GpuRoute.exe alone opens a safe mock preview, not your real application list.
 For real discovery without modification: GpuRoute.exe --read-only
@@ -18,4 +18,4 @@ VC runtime DLL is shipped or directly imported. Clean Windows 10/11 prerequisite
 this is not a promise that no non-OS prerequisite will be required.
 UI restoration checks: docs/ui-restoration-validation.md in the source.
 Installer fresh/upgrade/uninstall lifecycle is NOT validated. Back up existing
-configuration before trying this local setup; it retains the existing install identity.
+configuration before upgrading; the installer retains the existing install identity.

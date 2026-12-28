@@ -85,7 +85,6 @@ GpuRoute 提供以下界面设置：
 - 简体中文和 English；
 - 浅色、深色或跟随系统主题；
 - 界面缩放；
-- 字体大小和字体；
 - 菜单、下拉框与提示动画（即时生效）；
 - 硬件加速；
 - 渲染使用的显卡。
@@ -93,7 +92,7 @@ GpuRoute 提供以下界面设置：
 ## 使用方式
 
 1. 从 GitHub Releases 下载一个 Windows 版本；
-2. 启动 GpuRoute，等待应用列表扫描完成；
+2. 通过安装版快捷方式或便携目录中的 `GpuRoute-live.cmd` 启动，等待应用列表扫描完成；
 3. 在列表中搜索或找到需要设置的应用；
 4. 在“显卡设置”中选择系统默认、节能、高性能或具体显卡；
 5. 设置会自动保存到 Windows 图形偏好中；
@@ -109,11 +108,11 @@ GpuRoute 提供以下界面设置：
 
 | 文件 | 说明 |
 | :--- | :--- |
-| `GpuRoute-v1.0.3-win64.exe` | 单文件便携版，下载后可以直接运行 |
-| `GpuRoute-v1.0.3-win64-portable.zip` | 便携目录版，解压后运行 |
-| `GpuRoute-v1.0.3-Setup.exe` | Windows 安装版，支持开始菜单和桌面快捷方式 |
+| `GpuRoute-v1.1.3-win64.exe` | 单文件版，直接运行是模拟预览；管理真实应用需添加 `--live` 参数 |
+| `GpuRoute-v1.1.3-win64-portable.zip` | 便携目录版，解压后运行 `GpuRoute-live.cmd` |
+| `GpuRoute-v1.1.3-Setup.exe` | Windows 安装版，支持开始菜单和桌面快捷方式 |
 
-[下载 GpuRoute v1.0.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.0.3)
+[下载 GpuRoute v1.1.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.1.3)
 
 扫描错误会显示警告；无法访问或位于离线磁盘的记录不会当作失效项清理。关闭窗口时会等待扫描安全结束，正在执行的系统查询可能需要数秒完成。
 
