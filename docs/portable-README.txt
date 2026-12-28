@@ -13,9 +13,8 @@ The single EXE embeds all notices. Export without starting the application:
 The destination must not already exist. No configuration/registry is accessed.
 No Windows fonts are redistributed. Installed Windows fonts are loaded read-only.
 No Python, Qt, WebView2 or downloaded runtime is bundled. OS/driver DLLs are
-loaded from Windows. The candidate links its MSVC CRT statically; no loose
+loaded from Windows. The executable links its MSVC CRT statically; no loose
 VC runtime DLL is shipped or directly imported. Clean Windows 10/11 prerequisite validation is still open;
 this is not a promise that no non-OS prerequisite will be required.
-UI restoration checks: docs/ui-restoration-validation.md in the source.
 Installer fresh/upgrade/uninstall lifecycle is NOT validated. Back up existing
 configuration before upgrading; the installer retains the existing install identity.

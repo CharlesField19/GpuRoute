@@ -41,7 +41,7 @@ Source: "{#RuntimeSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubd
 ; No blanket deletion: old Python executable is replaced above.
 ; v1.0.3 installed an onedir PyInstaller payload. Its old _internal/sidecars
 ; and unknown user-created files remain until exact ownership is reviewed.
-; See docs/rust-1.1.0-installer-validation.md for residual review policy.
+; Never delete these residual files without exact ownership verification.
 
 [Icons]
 Name: "{group}\GpuRoute"; Filename: "{app}\GpuRoute.exe"; Parameters: "--live"

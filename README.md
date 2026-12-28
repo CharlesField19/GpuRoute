@@ -118,9 +118,13 @@ GpuRoute 提供以下界面设置：
 
 ## 开发与验证
 
-推荐 Windows x64 / Python 3.12。在虚拟环境中安装 `requirements-build.txt`，运行 `python -m unittest discover -s tests -v` 与 `python scripts/smoke_test.py`。`build_exe.bat` 会在打包前运行测试，并在打包后验证程序启动。
+当前项目使用 Rust，开发环境为 Windows x64、Rust 工具链（版本见 `rust-toolchain.toml`）和 MSVC C++ 构建工具，不需要 Python 或 Qt。
 
-依赖通过 `constraints.txt` 固定。冒烟检查使用演示数据和临时设置目录，不写入真实显卡偏好。也可通过 `GPUROUTE_CONFIG_DIR` 指定独立设置目录。
+构建使用 `cargo build --locked --release --bin GpuRoute`；格式检查使用 `cargo fmt --check`。CI 只运行 `.github/workflows/tests.yml` 中列出的针对性回归；Rust 测试与源码放在 `src/` 中。
+
+依赖由 `Cargo.lock` 固定。双击裸 EXE 是模拟预览；管理真实应用需使用安装快捷方式、`GpuRoute-live.cmd` 或显式传入 `--live`。`GPUROUTE_CONFIG_DIR` 只隔离配置文件，不能隔离 `--live` 的真实显卡偏好写入。
+
+打包说明见 [开发与打包](docs/development.md)。旧架构源码可从旧版本标签查看，当前主分支不再保留旧实现和迁移过程报告。
 
 ## 适用环境
 

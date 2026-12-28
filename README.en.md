@@ -118,9 +118,13 @@ Scan errors are reported as warnings. Inaccessible files and offline volumes are
 
 ## Development and validation
 
-Windows x64 / Python 3.12 is recommended. Install `requirements-build.txt` in a virtual environment, then run `python -m unittest discover -s tests -v` and `python scripts/smoke_test.py`. The local build script tests before packaging and verifies packaged startup afterward.
+The current implementation uses Rust. Development requires Windows x64, the Rust toolchain pinned in `rust-toolchain.toml`, and MSVC C++ build tools. Python and Qt are not required.
 
-Dependencies are constrained by `constraints.txt`. Smoke checks use demo data and isolated temporary settings, with no real GPU preference writes. `GPUROUTE_CONFIG_DIR` can also select a separate settings directory.
+Build with `cargo build --locked --release --bin GpuRoute` and check formatting with `cargo fmt --check`. CI runs only the targeted regressions listed in `.github/workflows/tests.yml`. Rust tests live alongside the code in `src/`.
+
+Dependencies are locked in `Cargo.lock`. The standalone executable opens a mock preview by default; use installed shortcuts, `GpuRoute-live.cmd`, or explicit `--live` for real application management. `GPUROUTE_CONFIG_DIR` isolates configuration files only; it does not isolate real GPU preference writes in live mode.
+
+See [Development and packaging](docs/development.md). Previous implementations remain available through older version tags; obsolete implementations and migration reports are not retained in the current branch.
 
 ## Requirements
 

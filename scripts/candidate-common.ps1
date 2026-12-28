@@ -22,7 +22,7 @@ function Assert-CandidateHash([string]$Exe, [string]$ExpectedHash) {
     if ((Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash -ne $ExpectedHash) { throw 'Candidate hash mismatch' }
 }
 
-function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [string]$Version = '1.1.0') {
+function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [string]$Version = '1.1.3') {
     if (Test-Path -LiteralPath (Join-Path $Directory 'error.txt')) { throw 'Panic diagnostic present' }
     $result = Get-Content -LiteralPath (Join-Path $Directory 'smoke.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($result.version -ne $Version -or $result.mode -ne 'Preview' -or $result.scenario -ne 'MOCK_CONTROLLER' -or
@@ -33,7 +33,7 @@ function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [
     Add-Type -AssemblyName System.Drawing
     $image = [Drawing.Image]::FromFile((Join-Path $Directory 'application.bmp'))
     try {
-        $minimumWidth = if ($Version -in @('1.1.1','1.1.3')) { 360 } else { 600 }
+        $minimumWidth = 360
         if ($image.Width -lt $minimumWidth -or $image.Height -lt 400) { throw 'Screenshot is undersized' }
         $image.Save((Join-Path $Directory 'application.png'), [Drawing.Imaging.ImageFormat]::Png)
     } finally { $image.Dispose() }

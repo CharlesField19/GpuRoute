@@ -1,10 +1,4 @@
-# Python
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-*.so
-*.egg-info/
+# Build output
 dist/
 build/
 
@@ -22,13 +16,12 @@ Thumbs.db
 # Project
 backups/
 *.log
-*.spec
 *.exe
 *.zip
-*.whl
 
-# Rust migration
+# Rust and local-only records
 /target/
 /.superpowers/
+/docs/superpowers/
 /artifacts/
 *.pdb

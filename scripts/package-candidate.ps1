@@ -6,7 +6,7 @@ param(
 )
 . "$PSScriptRoot\candidate-common.ps1"
 . "$PSScriptRoot\candidate-identity.ps1"
-if ($Version -notin @('1.1.0','1.1.1','1.1.3')) { throw 'Candidate metadata must be reviewed for a new version' }
+if ($Version -ne '1.1.3') { throw 'Package metadata must be reviewed for a new version' }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 $pe = & "$PSScriptRoot\verify-pe-resources.ps1" -Exe $Exe -Version $Version
 if (@($pe.direct_import_dlls | Where-Object { $_ -match '^(VCRUNTIME|MSVCP)\d+.*\.dll$' }).Count) { throw 'Candidate directly depends on an unbundled VC runtime; static CRT build required' }
@@ -23,7 +23,7 @@ $runtime = Join-Path $Output 'GpuRoute'
 $hash = (Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash
 Copy-Item -LiteralPath $Exe -Destination (Join-Path $runtime 'GpuRoute.exe')
 Copy-Item -LiteralPath "$PSScriptRoot\..\LICENSE" -Destination $runtime
-Copy-Item -LiteralPath "$PSScriptRoot\..\docs\candidate-README.txt" -Destination (Join-Path $runtime 'README.txt')
+Copy-Item -LiteralPath "$PSScriptRoot\..\docs\portable-README.txt" -Destination (Join-Path $runtime 'README.txt')
 Copy-Item -LiteralPath "$PSScriptRoot\..\scripts\GpuRoute-live.cmd" -Destination $runtime
 Copy-Item -LiteralPath "$PSScriptRoot\..\assets\third-party\NOTICES.txt" -Destination (Join-Path $runtime 'NOTICES.txt')
 & "$PSScriptRoot\collect-third-party.ps1" -Output (Join-Path $Output 'notices-source')
