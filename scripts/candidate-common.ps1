@@ -22,7 +22,7 @@ function Assert-CandidateHash([string]$Exe, [string]$ExpectedHash) {
     if ((Get-FileHash -LiteralPath $Exe -Algorithm SHA256).Hash -ne $ExpectedHash) { throw 'Candidate hash mismatch' }
 }
 
-function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [string]$Version = '1.1.3') {
+function Read-CandidateSmoke([string]$Directory, [int]$Rows, [string]$Backend, [string]$Version = '1.1.4') {
     if (Test-Path -LiteralPath (Join-Path $Directory 'error.txt')) { throw 'Panic diagnostic present' }
     $result = Get-Content -LiteralPath (Join-Path $Directory 'smoke.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($result.version -ne $Version -or $result.mode -ne 'Preview' -or $result.scenario -ne 'MOCK_CONTROLLER' -or

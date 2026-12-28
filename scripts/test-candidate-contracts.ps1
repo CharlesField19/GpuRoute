@@ -24,7 +24,7 @@ $fixture = Join-Path $Output 'fixture'
 New-Item -ItemType Directory -Path $fixture | Out-Null
 $bitmap = New-Object Drawing.Bitmap 640,480
 try { $bitmap.Save((Join-Path $fixture 'application.bmp'), [Drawing.Imaging.ImageFormat]::Bmp) } finally { $bitmap.Dispose() }
-$state = @{ version='1.1.3'; mode='Preview'; scenario='MOCK_CONTROLLER'; scenario_passed=$true; screenshot_saved=$true; rows=5000; error=$null; font='synthetic test font'; adapter='synthetic hardware'; device_type='DiscreteGpu'; frames=3 }
+$state = @{ version='1.1.4'; mode='Preview'; scenario='MOCK_CONTROLLER'; scenario_passed=$true; screenshot_saved=$true; rows=5000; error=$null; font='synthetic test font'; adapter='synthetic hardware'; device_type='DiscreteGpu'; frames=3 }
 function Save-State { $state | ConvertTo-Json | Set-Content (Join-Path $fixture 'smoke.json') -Encoding UTF8 }
 Save-State
 $null = Read-CandidateSmoke $fixture 5000 'hardware'

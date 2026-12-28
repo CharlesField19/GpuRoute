@@ -4,7 +4,7 @@ if (Test-Path -LiteralPath $Output) { throw 'Evidence contracts output exists' }
 New-Item -ItemType Directory -Path $Output | Out-Null
 $Output=(Resolve-Path -LiteralPath $Output).Path
 $checks=@()
-function Fixture([string]$Name, [string]$Version = '1.1.3') {
+function Fixture([string]$Name, [string]$Version = '1.1.4') {
     $root=Join-Path $Output $Name
     New-Item -ItemType Directory -Path "$root\GpuRoute" -Force | Out-Null
     'synthetic executable bytes, never executed' | Set-Content -LiteralPath "$root\GpuRoute\GpuRoute.exe"
@@ -29,7 +29,7 @@ function Negative([string]$Name,[scriptblock]$Mutate) {
 }
 function Edit-Zip($Fixture,[scriptblock]$Edit) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $zip=[IO.Compression.ZipFile]::Open("$($Fixture.root)\GpuRoute-v1.1.3-win64-portable.zip",[IO.Compression.ZipArchiveMode]::Update)
+    $zip=[IO.Compression.ZipFile]::Open("$($Fixture.root)\GpuRoute-v1.1.4-win64-portable.zip",[IO.Compression.ZipArchiveMode]::Update)
     try {& $Edit $zip} finally {$zip.Dispose()}
 }
 $positive=Fixture 'positive'; $null=Assert-PackageIdentity $positive.root $positive.ui $positive.tools
@@ -39,7 +39,7 @@ $effective=Get-LegacyInstallerIdentity $declaration
 if ((Expand-InnoLiteral '{{literal}}') -cne '{literal}}' -or (Expand-InnoLiteral '{{literal}') -cne '{literal}') {throw 'Inno opening-only escaping contract failed'}
 if ($effective -cne '{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}' -or ($effective+'_is1') -cne '{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}}_is1') {throw 'Effective legacy Inno identity mismatch'}
 $reject=$false;try {Get-LegacyInstallerIdentity '{{8D6E4A21-3C9B-4E12-9A77-21D9C04E6B11}'|Out-Null}catch {$reject=$true};if(-not $reject){throw 'Changed AppId accepted'}
-Negative 'different-standalone' {param($f) 'other build'|Set-Content "$($f.root)\GpuRoute-v1.1.3-win64.exe"}
+Negative 'different-standalone' {param($f) 'other build'|Set-Content "$($f.root)\GpuRoute-v1.1.4-win64.exe"}
 Negative 'different-ui-inventory' {param($f) $f.ui.runtime_files[0].sha256='0'*64}
 Negative 'extra-stage-file' {param($f) 'extra'|Set-Content "$($f.root)\GpuRoute\extra.dll"}
 Negative 'zip-extra-file' {param($f) Edit-Zip $f {param($z) $null=$z.CreateEntry('GpuRoute/extra.dll')}}
@@ -49,7 +49,7 @@ Negative 'zip-traversal' {param($f) Edit-Zip $f {param($z) $null=$z.CreateEntry(
 Negative 'zip-absolute' {param($f) Edit-Zip $f {param($z) $null=$z.CreateEntry('/GpuRoute/escape')}}
 Negative 'zip-altered-content-size' {param($f) Edit-Zip $f {param($z) ($z.Entries | Where-Object { $_.FullName.Replace('\','/') -eq 'GpuRoute/LICENSE' }).Delete(); $null=$z.CreateEntry('GpuRoute/LICENSE')}}
 Negative 'zip-same-size-wrong-hash' {param($f) Edit-Zip $f {param($z) $entry=($z.Entries | Where-Object { $_.FullName.Replace('\','/') -eq 'GpuRoute/LICENSE' }); $length=$entry.Length; $entry.Delete();$entry=$z.CreateEntry('GpuRoute/LICENSE');$s=$entry.Open();try{$s.Write((New-Object byte[] $length),0,$length)}finally{$s.Dispose()}}}
-Negative 'stale-installer' {param($f) 'stale build installer'|Set-Content "$($f.root)\GpuRoute-v1.1.3-Setup.exe"}
+Negative 'stale-installer' {param($f) 'stale build installer'|Set-Content "$($f.root)\GpuRoute-v1.1.4-Setup.exe"}
 Negative 'incorrect-installer-record-hash' {param($f) $f.compile.installer_sha256='0'*64; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}
 Negative 'missing-compile-record' {param($f) Move-Item "$($f.root)\installer-compile.json" "$($f.root)\saved-compile.json"}
 Negative 'stale-manifest-hash' {param($f) $f.compile.runtime_manifest_sha256='0'*64; $f.compile|ConvertTo-Json -Depth 8|Set-Content "$($f.root)\installer-compile.json"}

@@ -1279,8 +1279,7 @@ impl Application {
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                         ui.spacing_mut().interact_size.y = 18.0;
                         ui.spacing_mut().slider_rail_height = 2.0;
-                        ui.spacing_mut().slider_width =
-                            (ui.available_width() - 92.0).clamp(70.0, 180.0);
+                        ui.spacing_mut().slider_width = (ui.available_width() - 80.0).max(10.0);
                         let slider = ui.add(
                             egui::Slider::new(&mut candidate.ui_scale, 80..=150).show_value(false),
                         );
@@ -1333,7 +1332,7 @@ impl Application {
                     "Off uses CPU/WARP; restart required",
                 ),
                 |ui| {
-                    egui::ComboBox::from_id_salt("hardware-accel")
+                    let _hardware_combo = egui::ComboBox::from_id_salt("hardware-accel")
                         .truncate()
                         .selected_text(text(
                             zh,
@@ -1348,7 +1347,7 @@ impl Application {
                                 "Off"
                             },
                         ))
-                        .width(180.0_f32.min(ui.available_width().max(40.0)))
+                        .width(ui.available_width())
                         .show_ui(ui, |ui| {
                             ui.selectable_value(
                                 &mut candidate.hardware_accel,
@@ -1361,6 +1360,13 @@ impl Application {
                                 text(zh, "关", "Off"),
                             );
                         });
+                    #[cfg(test)]
+                    ctx.data_mut(|d| {
+                        d.insert_temp(
+                            egui::Id::new("settings-control-hardware"),
+                            _hardware_combo.response.rect,
+                        )
+                    });
                 },
             );
             presentation::setting_row(
@@ -1380,7 +1386,7 @@ impl Application {
                              .map(|gpu|gpu.name.clone())
                              .unwrap_or_else(||text(zh,"已保存的显卡","Saved GPU"))
                      })
-                     .width(220.0_f32.min(ui.available_width().max(40.0)))
+                      .width(ui.available_width())
                     .show_ui(ui, |ui| {
                         ui.selectable_value(
                             &mut candidate.render_gpu,
@@ -1888,7 +1894,7 @@ impl Application {
 }
 
 fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, choices: &[(&str, &str)]) {
-    egui::ComboBox::from_id_salt(id)
+    let _combo = egui::ComboBox::from_id_salt(id)
         .truncate()
         .selected_text(
             choices
@@ -1897,12 +1903,19 @@ fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, choices: &[(&str, &st
                 .map(|(_, label)| *label)
                 .unwrap_or(value),
         )
-        .width(300.0_f32.min(ui.available_width().max(40.0)))
+        .width(ui.available_width())
         .show_ui(ui, |ui| {
             for (key, label) in choices {
                 ui.selectable_value(value, (*key).into(), *label);
             }
         });
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| {
+        d.insert_temp(
+            egui::Id::new(format!("settings-control-{id}")),
+            _combo.response.rect,
+        )
+    });
 }
 
 fn apply_runtime(ctx: &egui::Context, settings: &AppSettings, system_animations: bool) {
@@ -2723,6 +2736,74 @@ mod tests {
             assert!(
                 back.y >= 64.0,
                 "back button overlaps titlebar at {width}: {back:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn settings_controls_have_uniform_width_and_alignment() {
+        for (width, language) in [(800.0, "zh_CN"), (800.0, "en_US"), (360.0, "en_US")] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.c.settings.language = language.into();
+            app.settings_page = true;
+            let gpu = GpuAdapter {
+                name: "A deliberately long saved graphics adapter name for truncation".into(),
+                adapter_id: "VEN_1234&DEV_5678".into(),
+                vendor: "Test".into(),
+                role: "discrete".into(),
+                vram_mb: 4096,
+                driver_version: String::new(),
+                pnp_device_id: String::new(),
+            };
+            app.c.settings.render_gpu = gpu.adapter_id.clone();
+            app.renderer_gpus = Some(vec![gpu]);
+            app.c.config_failure = true;
+            app.apply_settings(&ctx);
+            for _ in 0..3 {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, 1200.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                );
+            }
+            let controls = [
+                "settings-control-language",
+                "settings-control-theme",
+                "settings-control-animation",
+                "settings-control-hardware",
+                "renderer-control",
+            ]
+            .map(|key| {
+                ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(key)))
+                    .unwrap()
+            });
+            for rect in controls {
+                assert!(
+                    (rect.left() - controls[0].left()).abs() < 0.5,
+                    "left alignment: {width}/{language}: {controls:?}"
+                );
+                assert!(
+                    (rect.right() - controls[0].right()).abs() < 0.5,
+                    "right alignment: {width}/{language}: {controls:?}"
+                );
+                assert!(
+                    (rect.height() - controls[0].height()).abs() < 0.5,
+                    "uniform height: {width}/{language}: {controls:?}"
+                );
+                assert!(
+                    rect.left() >= 0.0 && rect.right() <= width,
+                    "control escaped window: {rect:?}"
+                );
+            }
+            assert!(
+                app.c.error.is_none(),
+                "opening settings must not write configuration"
             );
         }
     }

@@ -216,6 +216,8 @@ pub fn section(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
         });
 }
 
+pub const SETTINGS_CONTROL_WIDTH: f32 = 240.0;
+
 pub fn setting_row(
     ui: &mut egui::Ui,
     title: &str,
@@ -227,7 +229,7 @@ pub fn setting_row(
         .inner_margin(egui::Margin::symmetric(16, 10))
         .show(ui, |ui| {
             let width = ui.available_width();
-            let controls = (width * 0.45).clamp(90.0, 360.0);
+            let controls = (width * 0.45).clamp(90.0, SETTINGS_CONTROL_WIDTH);
             let height = (ui.text_style_height(&egui::TextStyle::Body) * 2.0 + 8.0).max(42.0);
             let (row, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
             let left = egui::Rect::from_min_max(

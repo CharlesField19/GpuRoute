@@ -108,11 +108,11 @@ Download a Windows build from GitHub **Releases**:
 
 | File | Description |
 | :--- | :--- |
-| `GpuRoute-v1.1.3-win64.exe` | Standalone executable; opens a mock preview by default. Use `--live` to manage real applications |
-| `GpuRoute-v1.1.3-win64-portable.zip` | Portable folder; extract and run `GpuRoute-live.cmd` |
-| `GpuRoute-v1.1.3-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
+| `GpuRoute-v1.1.4-win64.exe` | Standalone executable; opens a mock preview by default. Use `--live` to manage real applications |
+| `GpuRoute-v1.1.4-win64-portable.zip` | Portable folder; extract and run `GpuRoute-live.cmd` |
+| `GpuRoute-v1.1.4-Setup.exe` | Windows installer with Start Menu and desktop shortcut options |
 
-[Download GpuRoute v1.1.3](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.1.3)
+[Download GpuRoute v1.1.4](https://github.com/CharlesField19/GpuRoute/releases/tag/v1.1.4)
 
 Scan errors are reported as warnings. Inaccessible files and offline volumes are not treated as invalid cleanup candidates. Closing waits for cooperative scan cancellation; an active system query may take a few seconds to finish.
 

@@ -13,7 +13,7 @@ $manifestHash=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash
 $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-RuntimeManifest (Get-RuntimeIdentity $runtime) $manifest.runtime_files
 $version=[string]$manifest.version
-if ($version -ne '1.1.3') { throw 'Unreviewed package version' }
+if ($version -ne '1.1.4') { throw 'Unreviewed package version' }
 $exeInfo=(Get-Item -LiteralPath (Join-Path $runtime 'GpuRoute.exe')).VersionInfo
 if ($exeInfo.ProductVersion -ne $version -or $exeInfo.FileVersion -ne "$version.0") { throw 'Installer/runtime version mismatch' }
 $installer=Join-Path $PackageDirectory "GpuRoute-v$version-Setup.exe"

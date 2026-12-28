@@ -14,7 +14,7 @@
 ### 打包
 
 1. 仅在依赖或第三方声明变化时，执行 `scripts/update-embedded-notices.ps1 -WorkDirectory artifacts/notices-new`，随后重新构建。输出目录必须不存在。
-2. 执行 `scripts/package-candidate.ps1 -Output artifacts/package-new -Version 1.1.3`。该脚本校验 PE、版本、许可证、ZIP 内容及体积，并用模拟数据启动实际 staged 和 ZIP 解压产物，不写真实偏好。
+2. 执行 `scripts/package-candidate.ps1 -Output artifacts/package-new -Version 1.1.4`。该脚本校验 PE、版本、许可证、ZIP 内容及体积，并用模拟数据启动实际 staged 和 ZIP 解压产物，不写真实偏好。
 3. 需要安装器时，用 `scripts/get-candidate-tools.ps1 -Output artifacts/tools-new` 获取校验过的工具，再执行 `scripts/compile-candidate-installer.ps1`，传入 `-Compiler`、`-ExpectedCompilerHash` 和 `-PackageDirectory`。编译器 SHA256 必须匹配 `scripts/candidate-identity.ps1` 中的固定值。
 4. 编译安装器不等于验证安装流程。不要在开发机上为验收执行安装器；安装、升级、卸载需要另行授权的可还原隔离环境。
 
@@ -36,7 +36,7 @@ The current application is written in Rust for Windows x64. Install MSVC C++ bui
 ### Packaging
 
 1. If dependencies or license notices change, run `scripts/update-embedded-notices.ps1 -WorkDirectory artifacts/notices-new`, then rebuild. Output directories must not already exist.
-2. Run `scripts/package-candidate.ps1 -Output artifacts/package-new -Version 1.1.3`. It checks PE resources, version, notices, ZIP contents, size limits, and mock startup of the staged and extracted executables.
+2. Run `scripts/package-candidate.ps1 -Output artifacts/package-new -Version 1.1.4`. It checks PE resources, version, notices, ZIP contents, size limits, and mock startup of the staged and extracted executables.
 3. Obtain verified tools with `scripts/get-candidate-tools.ps1 -Output artifacts/tools-new`. Compile an installer with `scripts/compile-candidate-installer.ps1`, supplying `-Compiler`, `-ExpectedCompilerHash`, and `-PackageDirectory`. The compiler hash must match the pin in `scripts/candidate-identity.ps1`.
 4. Installer compilation is not installation lifecycle validation. Do not execute installers on a development machine for acceptance; use a separately authorized, restorable isolated environment.
 

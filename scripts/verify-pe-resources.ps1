@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Exe,
     [string]$Icon = "$PSScriptRoot\..\assets\icon.ico",
-    [ValidateSet('1.1.3')][string]$Version = '1.1.3'
+    [ValidateSet('1.1.4')][string]$Version = '1.1.4'
 )
 $ErrorActionPreference = 'Stop'
 $data = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Exe).Path)

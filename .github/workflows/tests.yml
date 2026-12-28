@@ -21,7 +21,7 @@ jobs:
         run: |
           cargo fmt --check
           if ($LASTEXITCODE -ne 0) { throw 'Formatting failed' }
-          foreach ($test in @('unknown_configuration_', 'fieldwise_normalization_preserves_valid_and_unknown_fields', 'ranges_defaults_booleans_and_nonfinite_numbers', 'filtering_preserves_records_and_searches_system_entries', 'source_failure_warnings_authoritative_overlay_without_process_scan', 'subtle_feedback_')) {
+          foreach ($test in @('unknown_configuration_', 'fieldwise_normalization_preserves_valid_and_unknown_fields', 'ranges_defaults_booleans_and_nonfinite_numbers', 'filtering_preserves_records_and_searches_system_entries', 'source_failure_warnings_authoritative_overlay_without_process_scan', 'subtle_feedback_', 'settings_controls_have_uniform_width_and_alignment', 'portrait_saved_renderer_name_cannot_expand_narrow_settings', 'portrait_settings_autosave_keeps_back_navigation_and_tools_reachable')) {
             cargo test --locked --all-targets $test
             if ($LASTEXITCODE -ne 0) { throw "Targeted test failed: $test" }
           }

@@ -1,4 +1,4 @@
-GpuRoute 1.1.3 - Windows x64
+GpuRoute 1.1.4 - Windows x64
 
 GpuRoute.exe alone opens a safe mock preview, not your real application list.
 For real discovery without modification: GpuRoute.exe --read-only
