@@ -192,7 +192,7 @@ pub fn run() -> Result<(), String> {
     }));
     let native = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([504.0, 896.0])
+            .with_inner_size(super::layout::DEFAULT_SIZE)
             .with_decorations(false)
             .with_resizable(true)
             .with_clamp_size_to_monitor_size(true)
@@ -216,7 +216,7 @@ pub fn run() -> Result<(), String> {
             if let Some(monitor) = available {
                 cc.egui_ctx
                     .send_viewport_cmd(egui::ViewportCommand::InnerSize(
-                        super::layout::portrait_size(monitor),
+                        super::layout::default_size(monitor),
                     ));
             }
             Ok(Box::new(Application::new(

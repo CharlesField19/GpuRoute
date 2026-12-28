@@ -375,12 +375,8 @@ impl Application {
     }
     fn header(&mut self, ctx: &egui::Context) {
         let zh = self.zh();
-        let narrow = ctx.available_rect().width() < super::layout::NARROW;
-        let title_height = if narrow && !self.settings_page {
-            88.0
-        } else {
-            48.0
-        };
+        let show_search = !self.settings_page && ctx.available_rect().width() >= 440.0;
+        let title_height = 48.0;
         let writable = self.c.mode.writable() && !self.c.busy && !self.c.closing;
         let search_enabled = !self.c.busy
             && !self.c.closing
@@ -401,13 +397,9 @@ impl Application {
                     egui::vec2(ui.available_width(), title_height),
                     egui::Sense::hover(),
                 );
-                let search_w = if narrow {
-                    bar.width() - 32.0
-                } else {
-                    330.0_f32.min((bar.width() - 280.0).max(100.0))
-                };
+                let search_w = 330.0_f32.min((bar.width() - 280.0).max(100.0));
                 let search_rect = egui::Rect::from_center_size(
-                    egui::pos2(bar.center().x, bar.top() + if narrow { 65.0 } else { 23.0 }),
+                    egui::pos2(bar.center().x, bar.top() + 23.0),
                     egui::vec2(search_w, 28.0),
                 );
                 Icon::Logo.paint(
@@ -471,7 +463,7 @@ impl Application {
                     (
                         "left",
                         bar.left() + 5.0,
-                        if narrow || self.settings_page {
+                        if !show_search {
                             bar.right() - 116.0
                         } else {
                             search_rect.left() - 8.0
@@ -479,7 +471,7 @@ impl Application {
                     ),
                     (
                         "right",
-                        if narrow || self.settings_page {
+                        if !show_search {
                             bar.right()
                         } else {
                             search_rect.right() + 8.0
@@ -507,7 +499,7 @@ impl Application {
                         }
                     }
                 }
-                if !self.settings_page {
+                if show_search {
                     let search = ui
                         .add_enabled_ui(search_enabled && !self.settings_page, |ui| {
                             ui.put(
@@ -599,17 +591,14 @@ impl Application {
                             .filter(|a| matches!(a.preference.mode, PreferenceMode::Specific(_)))
                             .count(),
                     ];
-                    let card_columns = if narrow { 2 } else { 4 };
+                    let card_columns = 4;
                     for group in 0..4 / card_columns {
                         ui.columns(card_columns, |columns| {
                             for (slot, col) in columns.iter_mut().enumerate() {
                                 let i = group * card_columns + slot;
                                 let p = Palette::from_ui(col);
                                 let (rect, _) = col.allocate_exact_size(
-                                    egui::vec2(
-                                        col.available_width(),
-                                        if narrow { 70.0 } else { 82.0 },
-                                    ),
+                                    egui::vec2(col.available_width(), 82.0),
                                     egui::Sense::hover(),
                                 );
                                 col.painter().rect_filled(rect, 12.0, p.surface);
@@ -634,7 +623,10 @@ impl Application {
                                         "Specific GPU",
                                     ][i],
                                 );
-                                col.painter().text(
+                                let painter = col
+                                    .painter()
+                                    .with_clip_rect(col.clip_rect().intersect(rect.shrink(4.0)));
+                                painter.text(
                                     rect.min + egui::vec2(28.0, 19.0),
                                     egui::Align2::LEFT_CENTER,
                                     title,
@@ -643,8 +635,8 @@ impl Application {
                                     ),
                                     p.secondary,
                                 );
-                                col.painter().text(
-                                    rect.min + egui::vec2(14.0, if narrow { 49.0 } else { 53.0 }),
+                                painter.text(
+                                    rect.min + egui::vec2(14.0, 53.0),
                                     egui::Align2::LEFT_CENTER,
                                     counts[i].to_string(),
                                     egui::FontId::monospace(
@@ -654,9 +646,6 @@ impl Application {
                                 );
                             }
                         });
-                        if group == 0 && narrow {
-                            ui.add_space(6.0);
-                        }
                     }
                     ui.add_space(4.0);
                     self.filter_tools(ui, ctx, search_enabled);
@@ -667,7 +656,7 @@ impl Application {
                         .filter(|a| matches!(&a.source,AppSource::Other(s)if s=="已失效"))
                         .count();
                     if self.c.busy || missing > 0 {
-                        ui.horizontal_wrapped(|ui| {
+                        ui.horizontal(|ui| {
                             if self.c.busy && {
                                 let cancel = ui
                                     .push_id("cancel-task", |ui| {
@@ -713,20 +702,13 @@ impl Application {
     }
     fn filter_tools(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, search_enabled: bool) {
         let zh = self.zh();
-        let narrow = ui.available_width() < 600.0;
-        let (strip, _) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), if narrow { 66.0 } else { 30.0 }),
-            egui::Sense::hover(),
-        );
+        let (strip, _) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
         let tools_width = 4.0 * 32.0 + 3.0 * 8.0;
         let filter_rect = egui::Rect::from_min_max(
             strip.min,
             egui::pos2(
-                if narrow {
-                    strip.right()
-                } else {
-                    strip.right() - tools_width - 8.0
-                },
+                (strip.right() - tools_width - 8.0).max(strip.left()),
                 strip.top() + 30.0,
             ),
         );
@@ -736,6 +718,8 @@ impl Application {
                 .max_rect(filter_rect)
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
+        filters.set_clip_rect(filters.clip_rect().intersect(filter_rect));
+        filters.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
         if !search_enabled {
             filters.disable();
         }
@@ -764,12 +748,8 @@ impl Application {
         ] {
             let rect = egui::Rect::from_min_size(
                 egui::pos2(
-                    if narrow {
-                        strip.left() + i as f32 * 40.0
-                    } else {
-                        strip.right() - tools_width + i as f32 * 40.0
-                    },
-                    strip.top() + if narrow { 37.0 } else { 1.0 },
+                    strip.right() - tools_width + i as f32 * 40.0,
+                    strip.top() + 1.0,
                 ),
                 egui::vec2(32.0, 28.0),
             );
@@ -816,7 +796,7 @@ impl Application {
         self.row_probes.clear();
         let zh = self.zh();
         let narrow = ui.available_width() < super::layout::NARROW;
-        let row_height = self.c.settings.font_size as f32 + if narrow { 41.0 } else { 25.0 };
+        let row_height = self.c.settings.font_size as f32 + 25.0;
         ui.spacing_mut().item_spacing.y = 0.0;
         let palette = Palette::from_ui(ui);
         // Keep a dedicated scrollbar gutter; cell geometry must never extend
@@ -931,22 +911,8 @@ impl Application {
                         ),
                     )
                 };
-                let name_rect = if narrow {
-                    egui::Rect::from_min_max(
-                        cell(1).min,
-                        egui::pos2(cell(1).right(), rect.center().y),
-                    )
-                } else {
-                    cell(1)
-                };
-                let path_rect = if narrow {
-                    egui::Rect::from_min_max(
-                        egui::pos2(cell(1).left(), rect.center().y),
-                        cell(1).max,
-                    )
-                } else {
-                    cell(3)
-                };
+                let name_rect = cell(1);
+                let path_rect = cell(3);
                 if let AppTarget::FilePath(path) = &app.target {
                     if let Some(texture) = self.icons.get(path) {
                         ui.put(cell(0), egui::Image::new((texture, egui::vec2(16.0, 16.0))));
@@ -1108,19 +1074,21 @@ impl Application {
                 if mode != old {
                     actions.push((key.clone(), mode));
                 }
-                presentation::cell_label(
-                    ui,
-                    path_rect,
-                    egui::Label::new(
-                        RichText::new(&path)
-                            .monospace()
-                            .small()
-                            .color(palette.muted),
+                if !narrow {
+                    presentation::cell_label(
+                        ui,
+                        path_rect,
+                        egui::Label::new(
+                            RichText::new(&path)
+                                .monospace()
+                                .small()
+                                .color(palette.muted),
+                        )
+                        .halign(egui::Align::Min)
+                        .truncate(),
                     )
-                    .halign(egui::Align::Min)
-                    .truncate(),
-                )
-                .on_hover_text(&path);
+                    .on_hover_text(&path);
+                }
                 if response.clicked() {
                     self.table_focus = true;
                     let modifiers = ui.input(|i| i.modifiers);
@@ -1283,6 +1251,7 @@ impl Application {
         let mut candidate = ctx
             .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
             .unwrap_or_else(|| self.c.settings.clone());
+        ui.add_space(16.0);
         if ui.button(text(zh, "返回", "Back")).clicked() {
             self.settings_page = false;
         }
@@ -1965,6 +1934,7 @@ fn apply_runtime(ctx: &egui::Context, settings: &AppSettings, system_animations:
     };
     ctx.all_styles_mut(|s| {
         presentation::style(s);
+        s.wrap_mode = Some(egui::TextWrapMode::Truncate);
         s.animation_time = if animate { 0.10 } else { 0.0 };
         for (id, font) in &mut s.text_styles {
             font.size = match id {
@@ -2633,20 +2603,59 @@ mod tests {
                     );
                     for rows in app.row_probes.windows(2) {
                         assert!(
-                            (rows[1].rect.top()
-                                - rows[0].rect.top()
-                                - (font as f32
-                                    + if rows[0].rect.width() < super::super::layout::NARROW {
-                                        41.0
-                                    } else {
-                                        25.0
-                                    }))
-                            .abs()
+                            (rows[1].rect.top() - rows[0].rect.top() - (font as f32 + 25.0)).abs()
                                 < 0.1
                         );
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn compact_window_keeps_single_line_rows_and_back_below_titlebar() {
+        for width in [360.0, 504.0, 800.0] {
+            let ctx = egui::Context::default();
+            let mut app = fixture();
+            app.apply_settings(&ctx);
+            let run = |app: &mut Application| {
+                ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, 600.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                )
+            };
+            run(&mut app);
+            let output = run(&mut app);
+            for row in &app.row_probes {
+                assert_eq!(
+                    row.rect.height(),
+                    app.c.settings.font_size as f32 + 25.0,
+                    "row must not grow when narrow"
+                );
+            }
+            for shape in &output.shapes {
+                if let egui::Shape::Text(t) = &shape.shape {
+                    assert!(
+                        t.galley.rows.len() <= 1,
+                        "wrapped at {width}: {}",
+                        t.galley.job.text
+                    );
+                }
+            }
+            app.settings_page = true;
+            run(&mut app);
+            let output = run(&mut app);
+            let back = text_position(&output, "Back");
+            assert!(
+                back.y >= 64.0,
+                "back button overlaps titlebar at {width}: {back:?}"
+            );
         }
     }
 

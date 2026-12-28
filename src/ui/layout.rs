@@ -1,11 +1,13 @@
-//! Geometry shared by the portrait shell, list and settings.
+//! Geometry shared by the resizable shell, list and settings.
 use eframe::egui::{self, Pos2, Rect, ResizeDirection, Vec2};
 
 pub const NARROW: f32 = 720.0;
 pub const MIN_SIZE: Vec2 = egui::vec2(360.0, 560.0);
 
-pub fn portrait_size(available: Vec2) -> Vec2 {
-    let target = egui::vec2(504.0, 896.0);
+pub const DEFAULT_SIZE: Vec2 = egui::vec2(800.0, 600.0);
+
+pub fn default_size(available: Vec2) -> Vec2 {
+    let target = DEFAULT_SIZE;
     let scale = ((available.x - 32.0) / target.x)
         .min((available.y - 64.0) / target.y)
         .clamp(0.1, 1.0);
@@ -64,10 +66,10 @@ pub fn resize_edges(ctx: &egui::Context) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn portrait_fits_available_area_without_locking_the_window_ratio() {
+    fn default_window_fits_available_area_with_four_three_ratio() {
         for available in [egui::vec2(1920.0, 1080.0), egui::vec2(1280.0, 720.0)] {
-            let size = portrait_size(available);
-            assert!((size.x / size.y - 9.0 / 16.0).abs() < 0.0001);
+            let size = default_size(available);
+            assert!((size.x / size.y - 4.0 / 3.0).abs() < 0.0001);
             assert!(size.y <= available.y - 64.0 && size.x <= available.x - 32.0);
         }
     }
