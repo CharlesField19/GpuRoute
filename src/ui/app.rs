@@ -573,24 +573,7 @@ impl Application {
                     ui.disable();
                 }
                 if !self.settings_page {
-                    let counts = [
-                        self.c.apps.len(),
-                        self.c
-                            .apps
-                            .iter()
-                            .filter(|a| a.preference.mode == PreferenceMode::HighPerformance)
-                            .count(),
-                        self.c
-                            .apps
-                            .iter()
-                            .filter(|a| a.preference.mode == PreferenceMode::PowerSaving)
-                            .count(),
-                        self.c
-                            .apps
-                            .iter()
-                            .filter(|a| matches!(a.preference.mode, PreferenceMode::Specific(_)))
-                            .count(),
-                    ];
+                    let counts = self.c.display_counts();
                     let card_columns = 4;
                     for group in 0..4 / card_columns {
                         ui.columns(card_columns, |columns| {
@@ -705,10 +688,17 @@ impl Application {
         let (strip, _) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
         let tools_width = 4.0 * 32.0 + 3.0 * 8.0;
+        let toggle_right = (strip.right() - tools_width - 8.0).max(strip.left());
+        let toggle_width =
+            (if zh { 108.0_f32 } else { 112.0_f32 }).min(toggle_right - strip.left());
+        let toggle_rect = egui::Rect::from_min_size(
+            egui::pos2(toggle_right - toggle_width, strip.top() + 1.0),
+            egui::vec2(toggle_width, 28.0),
+        );
         let filter_rect = egui::Rect::from_min_max(
             strip.min,
             egui::pos2(
-                (strip.right() - tools_width - 8.0).max(strip.left()),
+                (toggle_rect.left() - 8.0).max(strip.left()),
                 strip.top() + 30.0,
             ),
         );
@@ -736,6 +726,26 @@ impl Application {
                 self.c.refilter();
             }
         }
+        let mut toggle_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("apps-only-toggle")
+                .max_rect(toggle_rect)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        toggle_ui.set_clip_rect(toggle_ui.clip_rect().intersect(toggle_rect));
+        if !search_enabled {
+            toggle_ui.disable();
+        }
+        let toggle = toggle_ui.selectable_label(
+            self.c.settings.only_apps,
+            text(zh, "仅显示应用", "Apps only"),
+        );
+        #[cfg(test)]
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("apps-only-toggle"), toggle.rect));
+        if toggle.clicked() && self.c.set_only_apps(!self.c.settings.only_apps) {
+            self.scroll_to = Some(0);
+        }
+        toggle.on_hover_text(text(zh,"只隐藏明确的后台组件；不确定项保留，不删除偏好或停止服务。","Hide only recognized background components; keep uncertain entries. Never deletes preferences or stops services."));
         for (i, icon, label) in [
             (0, Icon::Refresh, text(zh, "刷新 · F5", "Refresh · F5")),
             (1, Icon::Folder, text(zh, "添加目录", "Add folder")),
@@ -1183,11 +1193,7 @@ impl Application {
                 if ui
                     .add_enabled(
                         self.c.mode.writable() && !self.c.busy && !self.options.readonly_output,
-                        egui::Button::new(text(
-                            zh,
-                            "删除完整记录（含附加标志）",
-                            "Delete full record (including extra flags)",
-                        )),
+                        egui::Button::new(text(zh, "删除完整记录", "Delete full record")),
                     )
                     .clicked()
                 {
@@ -1251,6 +1257,8 @@ impl Application {
         let mut candidate = ctx
             .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
             .unwrap_or_else(|| self.c.settings.clone());
+        // A retained failed settings edit must not undo the separate list toggle.
+        candidate.only_apps = self.c.settings.only_apps;
         ui.add_space(16.0);
         if ui.button(text(zh, "返回", "Back")).clicked() {
             self.settings_page = false;
@@ -2613,6 +2621,64 @@ mod tests {
     }
 
     #[test]
+    fn apps_only_toggle_sits_before_refresh_and_filters_on_click() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
+        let mut host = AppEntry::new(
+            "Host",
+            AppTarget::FilePath(r"C:\Windows\System32\svchost.exe".into()),
+        );
+        host.source = AppSource::GraphicsPreference;
+        app.c.apps.push(host);
+        app.c.refilter();
+        let before = app.c.apps.clone();
+        let run = |app: &mut Application, events| {
+            ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(800.0, 600.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| app.update_frame(ctx, None),
+            )
+        };
+        run(&mut app, vec![]);
+        run(&mut app, vec![]);
+        let toggle = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("apps-only-toggle")))
+            .unwrap();
+        let refresh = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("legacy-tool", 0))))
+            .unwrap();
+        assert!(toggle.right() < refresh.left());
+        assert!((toggle.center().y - refresh.center().y).abs() < 4.0);
+        run(
+            &mut app,
+            pointer(toggle.center(), egui::PointerButton::Primary, true),
+        );
+        run(
+            &mut app,
+            pointer(toggle.center(), egui::PointerButton::Primary, false),
+        );
+        assert!(app.c.settings.only_apps);
+        assert_eq!(app.c.visible.len(), before.len() - 1);
+        assert_eq!(app.c.apps, before);
+        run(
+            &mut app,
+            pointer(toggle.center(), egui::PointerButton::Primary, true),
+        );
+        run(
+            &mut app,
+            pointer(toggle.center(), egui::PointerButton::Primary, false),
+        );
+        assert!(!app.c.settings.only_apps);
+        assert_eq!(app.c.visible.len(), before.len());
+    }
+
+    #[test]
     fn compact_window_keeps_single_line_rows_and_back_below_titlebar() {
         for width in [360.0, 504.0, 800.0] {
             let ctx = egui::Context::default();
@@ -3222,7 +3288,7 @@ mod tests {
         let row = app.row_probes[0].name.rect.center();
         production_click(&mut app, &ctx, row, egui::PointerButton::Secondary);
         let output = production_frame(&mut app, &ctx, vec![]);
-        let delete = text_position(&output, "Delete full record (including extra flags)");
+        let delete = text_position(&output, "Delete full record");
         production_click(&mut app, &ctx, delete, egui::PointerButton::Primary);
         assert_eq!(app.confirm_delete, Some(vec![selected]));
         production_frame(
@@ -3258,7 +3324,7 @@ mod tests {
             production_click(
                 &mut app,
                 &ctx,
-                text_position(&output, "Delete full record (including extra flags)"),
+                text_position(&output, "Delete full record"),
                 egui::PointerButton::Primary,
             );
         }
