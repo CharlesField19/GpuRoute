@@ -143,7 +143,6 @@ pub trait DiscoverySources: Send {
         source: Source,
         ctx: &mut ScanContext,
     ) -> Result<Vec<AppEntry>, ScanError>;
-    fn running(&mut self, ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError>;
     fn classify(&self, target: &AppTarget) -> PathAccess;
 }
 #[derive(Debug)]
@@ -230,20 +229,7 @@ pub fn scan(
         app.preference = Preference::parse(&raw);
         apps.push(app);
     }
-    let (mut apps, duplicates_removed) = deduplicate_apps(apps);
-    ctx.check()?;
-    let running = match sources.running(&mut ctx) {
-        Ok(paths) => paths,
-        Err(ScanError::Cancelled) => return Err(ScanError::Cancelled),
-        Err(error) => {
-            ctx.warn("Processes", error.to_string());
-            BTreeSet::new()
-        }
-    };
-    for app in &mut apps {
-        ctx.check()?;
-        app.is_running = running.contains(&app.target.identity());
-    }
+    let (apps, duplicates_removed) = deduplicate_apps(apps);
     ctx.check()?;
     Ok(ScanResult {
         apps,

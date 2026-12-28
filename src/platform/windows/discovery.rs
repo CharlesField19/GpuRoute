@@ -1,7 +1,7 @@
 //! Read-only native source adapters. No subprocess, Shell Resolve, or execution.
 use super::{
     registry::{wide, Hive, NativePreferenceStore, RegistryKey},
-    system::{running_processes, ComApartment},
+    system::ComApartment,
 };
 use crate::{domain::*, preferences::StoreError, scanner::*};
 use std::{
@@ -330,9 +330,6 @@ impl DiscoverySources for NativeSources {
                 scan_folders(&folders, ctx)
             }
         }
-    }
-    fn running(&mut self, ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
-        running_processes(ctx)
     }
     fn classify(&self, target: &AppTarget) -> PathAccess {
         classify_target(target)

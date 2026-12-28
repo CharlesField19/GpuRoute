@@ -2,9 +2,9 @@
 use super::{discovery::NativeSources, registry::NativePreferenceStore, system::enumerate_gpus};
 use crate::{domain::*, scanner::*};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 fn row(app: &AppEntry) -> Value {
-    json!({"name":app.name,"path":app.target.storage_name(),"publisher":app.publisher,"version":app.version,"source":format!("{:?}",app.source),"size_mb":app.size_mb,"raw":app.preference.raw,"running":app.is_running})
+    json!({"name":app.name,"path":app.target.storage_name(),"publisher":app.publisher,"version":app.version,"source":format!("{:?}",app.source),"size_mb":app.size_mb,"raw":app.preference.raw})
 }
 struct Recorded {
     native: NativeSources,
@@ -22,9 +22,6 @@ impl DiscoverySources for Recorded {
             Value::Array(rows.iter().map(row).collect()),
         );
         Ok(rows)
-    }
-    fn running(&mut self, ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
-        self.native.running(ctx)
     }
     fn classify(&self, target: &AppTarget) -> PathAccess {
         self.native.classify(target)
@@ -48,7 +45,18 @@ fn native_readonly_snapshot() {
     .unwrap();
     let mut gpu_ctx = ScanContext::new(CancelToken::default());
     let gpus = enumerate_gpus(&mut gpu_ctx).unwrap();
-    let snapshot = json!({"apps":result.apps.iter().map(row).collect::<Vec<_>>(),"sources":sources.sources,"warnings":result.warnings.iter().map(|w|json!({"source":w.source,"message":w.message})).collect::<Vec<_>>(),"omitted_warnings":result.omitted_warnings,"gpu_warnings":gpu_ctx.warnings().iter().map(|w|json!({"source":w.source,"message":w.message})).collect::<Vec<_>>(),"gpus":gpus.iter().map(|g|json!({"name":g.name,"id":g.adapter_id,"vendor":g.vendor,"role":g.role,"vram_mb":g.vram_mb,"driver":g.driver_version,"pnp":g.pnp_device_id})).collect::<Vec<_>>()});
+    let mut process_ctx = ScanContext::new(CancelToken::default());
+    let running = super::system::running_processes(&mut process_ctx).unwrap();
+    let apps: Vec<_> = result
+        .apps
+        .iter()
+        .map(|app| {
+            let mut value = row(app);
+            value["running"] = json!(running.contains(&app.target.identity()));
+            value
+        })
+        .collect();
+    let snapshot = json!({"apps":apps,"sources":sources.sources,"warnings":result.warnings.iter().chain(process_ctx.warnings().iter()).map(|w|json!({"source":w.source,"message":w.message})).collect::<Vec<_>>(),"omitted_warnings":result.omitted_warnings,"gpu_warnings":gpu_ctx.warnings().iter().map(|w|json!({"source":w.source,"message":w.message})).collect::<Vec<_>>(),"gpus":gpus.iter().map(|g|json!({"name":g.name,"id":g.adapter_id,"vendor":g.vendor,"role":g.role,"vram_mb":g.vram_mb,"driver":g.driver_version,"pnp":g.pnp_device_id})).collect::<Vec<_>>()});
     std::fs::create_dir_all("artifacts").unwrap();
     std::fs::write(
         "artifacts/task-2-native.json",

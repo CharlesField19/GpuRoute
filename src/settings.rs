@@ -88,17 +88,11 @@ pub fn parse_json_preserving_objects(bytes: &[u8]) -> io::Result<Value> {
 pub struct AppSettings {
     pub language: String,
     pub theme: String,
-    /// Historical data only; not a new UI control.
-    pub nav_position: String,
     pub ui_scale: u16,
     pub font_size: u8,
     pub ui_font: String,
     pub mono_font: String,
-    /// Historical data only; not a new UI control.
-    pub window_animation: String,
     pub ui_animation: String,
-    /// Historical data only; not a new UI control.
-    pub sparkline_fps: u8,
     pub hardware_accel: bool,
     pub render_gpu: String,
     pub unknown_fields: Map<String, Value>,
@@ -108,14 +102,11 @@ impl Default for AppSettings {
         Self {
             language: "system".into(),
             theme: "system".into(),
-            nav_position: "side".into(),
             ui_scale: 100,
             font_size: 13,
             ui_font: DEFAULT_UI_FONT.into(),
             mono_font: DEFAULT_MONO_FONT.into(),
-            window_animation: "system".into(),
             ui_animation: "system".into(),
-            sparkline_fps: 0,
             hardware_accel: true,
             render_gpu: "auto".into(),
             unknown_fields: Map::new(),
@@ -192,13 +183,6 @@ impl AppSettings {
         let theme = take(&mut fields, &mut warnings, "theme", json!("system"), |v| {
             choice(v, &["system", "light", "dark"])
         });
-        let nav_position = take(
-            &mut fields,
-            &mut warnings,
-            "nav_position",
-            json!("side"),
-            |v| choice(v, &["side", "top"]),
-        );
         let ui_scale = take(&mut fields, &mut warnings, "ui_scale", json!(100), |v| {
             number(v, 80, 150)
         });
@@ -219,13 +203,6 @@ impl AppSettings {
             json!(DEFAULT_MONO_FONT),
             text,
         );
-        let window_animation = take(
-            &mut fields,
-            &mut warnings,
-            "window_animation",
-            json!("system"),
-            |v| choice(v, &["system", "on", "off"]),
-        );
         let ui_animation = take(
             &mut fields,
             &mut warnings,
@@ -233,10 +210,6 @@ impl AppSettings {
             json!("system"),
             |v| choice(v, &["system", "on", "off"]),
         );
-        let sparkline_fps = take(&mut fields, &mut warnings, "sparkline_fps", json!(0), |v| {
-            let n = v.as_f64()?;
-            [0.0, 15.0, 30.0, 60.0].contains(&n).then(|| json!(n as u8))
-        });
         let hardware_accel = take(
             &mut fields,
             &mut warnings,
@@ -257,14 +230,11 @@ impl AppSettings {
             Self {
                 language: language.as_str().unwrap().into(),
                 theme: theme.as_str().unwrap().into(),
-                nav_position: nav_position.as_str().unwrap().into(),
                 ui_scale: ui_scale.as_u64().unwrap() as u16,
                 font_size: font_size.as_u64().unwrap() as u8,
                 ui_font: ui_font.as_str().unwrap().into(),
                 mono_font: mono_font.as_str().unwrap().into(),
-                window_animation: window_animation.as_str().unwrap().into(),
                 ui_animation: ui_animation.as_str().unwrap().into(),
-                sparkline_fps: sparkline_fps.as_u64().unwrap() as u8,
                 hardware_accel: hardware_accel.as_bool().unwrap(),
                 render_gpu: render_gpu.as_str().unwrap().into(),
                 unknown_fields: fields,
@@ -280,9 +250,9 @@ impl AppSettings {
         let mut fields = self.unknown_fields.clone();
         let known = json!({
             "schema_version": CURRENT_SCHEMA_VERSION,
-            "language": self.language, "theme": self.theme, "nav_position": self.nav_position,
+            "language": self.language, "theme": self.theme,
             "ui_scale": self.ui_scale, "font_size": self.font_size, "ui_font": self.ui_font, "mono_font": self.mono_font,
-            "window_animation": self.window_animation, "ui_animation": self.ui_animation, "sparkline_fps": self.sparkline_fps,
+            "ui_animation": self.ui_animation,
             "hardware_accel": self.hardware_accel, "render_gpu": self.render_gpu,
         });
         fields.extend(known.as_object().unwrap().clone());
@@ -584,6 +554,23 @@ mod tests {
         assert_eq!(loaded.unknown_fields["future"], json!({"keep":[1,"x"]}));
         assert_eq!(loaded.unknown_fields["only_apps"], json!(true));
     }
+
+    #[test]
+    fn retired_appearance_fields_are_preserved_without_effect_or_normalization() {
+        let legacy =
+            json!({"nav_position":{"old":"value"},"window_animation":true,"sparkline_fps":"30"});
+        let (mut settings, warnings) = AppSettings::from_json(legacy.clone());
+        assert!(warnings.is_empty());
+        assert_eq!(settings.unknown_fields, legacy.as_object().unwrap().clone());
+        settings.theme = "light".into();
+        let (loaded, warnings) = AppSettings::from_json(settings.to_json());
+        assert!(warnings.is_empty());
+        assert_eq!(loaded, settings);
+        let fresh = AppSettings::default().to_json();
+        for key in ["nav_position", "window_animation", "sparkline_fps"] {
+            assert!(fresh.get(key).is_none());
+        }
+    }
     // All file operations are confined to newly-created test directories. No
     // environment mutation or production registry/config path lookup occurs.
     struct TestDirectory(PathBuf);
@@ -646,10 +633,10 @@ mod tests {
         assert_eq!(settings.render_gpu, "auto");
         assert_eq!(settings.mono_font, "中文字体");
         assert_eq!(settings.unknown_fields["future"], json!({"nested":true}));
-        assert_eq!(settings.nav_position, "top");
-        assert_eq!(settings.sparkline_fps, 30);
+        assert_eq!(settings.unknown_fields["nav_position"], json!("top"));
+        assert_eq!(settings.unknown_fields["sparkline_fps"], json!(30));
         assert_eq!(settings.ui_animation, "off");
-        assert_eq!(settings.window_animation, "on");
+        assert_eq!(settings.unknown_fields["window_animation"], json!("on"));
         assert_eq!(warnings.len(), 4);
     }
 
@@ -674,8 +661,17 @@ mod tests {
         let (s, warnings) = AppSettings::from_json(
             json!({"language":"bad", "theme":{}, "nav_position":null, "window_animation":true, "ui_animation":[], "sparkline_fps":true, "ui_font":"  ", "mono_font":null, "render_gpu":""}),
         );
-        assert_eq!(s, AppSettings::default());
-        assert_eq!(warnings.len(), 9);
+        assert_eq!(
+            s.unknown_fields,
+            json!({"nav_position":null,"window_animation":true,"sparkline_fps":true})
+                .as_object()
+                .unwrap()
+                .clone()
+        );
+        let mut effective = s.clone();
+        effective.unknown_fields.clear();
+        assert_eq!(effective, AppSettings::default());
+        assert_eq!(warnings.len(), 6);
         for value in [Value::Null, json!([]), json!("oops"), json!(true)] {
             let (s, warnings) = AppSettings::from_json(value);
             assert_eq!(s, AppSettings::default());
@@ -688,7 +684,7 @@ mod tests {
         assert_eq!(s.render_gpu, "unavailable adapter");
         for value in [json!("30"), json!(15.9), json!(true), json!(5)] {
             let (s, _) = AppSettings::from_json(json!({"sparkline_fps":value}));
-            assert_eq!(s.sparkline_fps, 0);
+            assert_eq!(s.unknown_fields["sparkline_fps"], value);
         }
     }
 

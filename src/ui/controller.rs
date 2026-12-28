@@ -603,7 +603,6 @@ pub fn demo_rows(count: usize, malformed: bool) -> Vec<AppEntry> {
             app.publisher = "Preview publisher".into();
             app.version = env!("CARGO_PKG_VERSION").into();
             app.size_mb = (i % 3000) as f64;
-            app.is_running = i % 13 == 0;
             app.preference = Preference::parse(match i % 5 {
                 1 => "GpuPreference=2;AutoHDR=1;",
                 2 => "GpuPreference=1;",

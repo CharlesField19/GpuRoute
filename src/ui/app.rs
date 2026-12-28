@@ -574,62 +574,56 @@ impl Application {
                 }
                 if !self.settings_page {
                     let counts = self.c.display_counts();
-                    let card_columns = 4;
-                    for group in 0..4 / card_columns {
-                        ui.columns(card_columns, |columns| {
-                            for (slot, col) in columns.iter_mut().enumerate() {
-                                let i = group * card_columns + slot;
-                                let p = Palette::from_ui(col);
-                                let (rect, _) = col.allocate_exact_size(
-                                    egui::vec2(col.available_width(), 82.0),
-                                    egui::Sense::hover(),
-                                );
-                                col.painter().rect_filled(rect, 12.0, p.surface);
-                                col.painter().rect_stroke(
-                                    rect,
-                                    12.0,
-                                    egui::Stroke::new(1.0_f32, p.border),
-                                    egui::StrokeKind::Inside,
-                                );
-                                col.painter().circle_filled(
-                                    rect.min + egui::vec2(17.0, 19.0),
-                                    3.5,
-                                    [CYAN, AMBER, GREEN, PURPLE][i],
-                                );
-                                let title = text(
-                                    zh,
-                                    ["全部软件", "高性能", "节能", "指定硬件"][i],
-                                    [
-                                        "All apps",
-                                        "High performance",
-                                        "Power saving",
-                                        "Specific GPU",
-                                    ][i],
-                                );
-                                let painter = col
-                                    .painter()
-                                    .with_clip_rect(col.clip_rect().intersect(rect.shrink(4.0)));
-                                painter.text(
-                                    rect.min + egui::vec2(28.0, 19.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    title,
-                                    egui::FontId::proportional(
-                                        (self.c.settings.font_size as f32 - 1.5).max(10.0),
-                                    ),
-                                    p.secondary,
-                                );
-                                painter.text(
-                                    rect.min + egui::vec2(14.0, 53.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    counts[i].to_string(),
-                                    egui::FontId::monospace(
-                                        self.c.settings.font_size as f32 + 14.0,
-                                    ),
-                                    p.text,
-                                );
-                            }
-                        });
-                    }
+                    ui.columns(4, |columns| {
+                        for (i, col) in columns.iter_mut().enumerate() {
+                            let p = Palette::from_ui(col);
+                            let (rect, _) = col.allocate_exact_size(
+                                egui::vec2(col.available_width(), 82.0),
+                                egui::Sense::hover(),
+                            );
+                            col.painter().rect_filled(rect, 12.0, p.surface);
+                            col.painter().rect_stroke(
+                                rect,
+                                12.0,
+                                egui::Stroke::new(1.0_f32, p.border),
+                                egui::StrokeKind::Inside,
+                            );
+                            col.painter().circle_filled(
+                                rect.min + egui::vec2(17.0, 19.0),
+                                3.5,
+                                [CYAN, AMBER, GREEN, PURPLE][i],
+                            );
+                            let title = text(
+                                zh,
+                                ["全部软件", "高性能", "节能", "指定硬件"][i],
+                                [
+                                    "All apps",
+                                    "High performance",
+                                    "Power saving",
+                                    "Specific GPU",
+                                ][i],
+                            );
+                            let painter = col
+                                .painter()
+                                .with_clip_rect(col.clip_rect().intersect(rect.shrink(4.0)));
+                            painter.text(
+                                rect.min + egui::vec2(28.0, 19.0),
+                                egui::Align2::LEFT_CENTER,
+                                title,
+                                egui::FontId::proportional(
+                                    (self.c.settings.font_size as f32 - 1.5).max(10.0),
+                                ),
+                                p.secondary,
+                            );
+                            painter.text(
+                                rect.min + egui::vec2(14.0, 53.0),
+                                egui::Align2::LEFT_CENTER,
+                                counts[i].to_string(),
+                                egui::FontId::monospace(self.c.settings.font_size as f32 + 14.0),
+                                p.text,
+                            );
+                        }
+                    });
                     ui.add_space(4.0);
                     self.filter_tools(ui, ctx, search_enabled);
                     let missing = self

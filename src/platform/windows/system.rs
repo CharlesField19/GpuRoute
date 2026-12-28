@@ -1,21 +1,20 @@
-//! DXGI, processes, apartment-scoped Shell access and explicit user actions.
+//! DXGI, apartment-scoped Shell access and explicit user actions.
 use super::registry::{wide, Hive, RegistryKey};
 use crate::{
     domain::*,
     scanner::{ScanContext, ScanError},
 };
-use std::{
-    collections::BTreeSet,
-    marker::PhantomData,
-    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-    rc::Rc,
-};
+#[cfg(test)]
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::{collections::BTreeSet, marker::PhantomData, rc::Rc};
+#[cfg(test)]
+use windows::Win32::System::{Diagnostics::ToolHelp::*, Threading::*};
 use windows::{
     core::{PCWSTR, PWSTR},
     Win32::{
         Foundation::*,
         Graphics::Dxgi::*,
-        System::{Com::*, Diagnostics::ToolHelp::*, Registry::REG_SAM_FLAGS, Threading::*},
+        System::{Com::*, Registry::REG_SAM_FLAGS},
         UI::{Shell::*, WindowsAndMessaging::SW_SHOWNORMAL},
     },
 };
@@ -36,13 +35,16 @@ impl Drop for ComApartment {
         }
     }
 }
+#[cfg(test)]
 fn owned(handle: HANDLE) -> OwnedHandle {
     unsafe { OwnedHandle::from_raw_handle(handle.0) }
 }
+#[cfg(test)]
 fn handle(owned: &OwnedHandle) -> HANDLE {
     HANDLE(owned.as_raw_handle())
 }
-pub fn running_processes(ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
+#[cfg(test)]
+pub(crate) fn running_processes(ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
     ctx.check()?;
     let snapshot = owned(
         unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }

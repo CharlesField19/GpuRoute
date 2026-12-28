@@ -215,7 +215,6 @@ pub struct AppEntry {
     pub source: AppSource,
     pub size_mb: f64,
     pub preference: Preference,
-    pub is_running: bool,
 }
 impl AppEntry {
     pub fn new(name: impl Into<String>, target: AppTarget) -> Self {
@@ -227,7 +226,6 @@ impl AppEntry {
             source: AppSource::Registry,
             size_mb: 0.0,
             preference: Preference::default(),
-            is_running: false,
         }
     }
     pub fn is_assigned(&self) -> bool {

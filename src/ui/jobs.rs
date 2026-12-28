@@ -1,7 +1,7 @@
 //! Owns Task2 ScanJob until it is joined. UI sees completion only after that join.
 use super::controller::{demo_rows, Mode};
 use gpuroute::{domain::*, preferences::*, scanner::*};
-use std::{collections::BTreeSet, path::PathBuf, sync::mpsc, thread, time::Duration};
+use std::{path::PathBuf, sync::mpsc, thread, time::Duration};
 
 pub struct DemoSources(pub Vec<AppEntry>);
 impl DiscoverySources for DemoSources {
@@ -16,10 +16,6 @@ impl DiscoverySources for DemoSources {
         } else {
             Ok(vec![])
         }
-    }
-    fn running(&mut self, ctx: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
-        ctx.check()?;
-        Ok(BTreeSet::new())
     }
     fn classify(&self, _: &AppTarget) -> PathAccess {
         PathAccess::Unknown

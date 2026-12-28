@@ -62,12 +62,6 @@ impl DiscoverySources for Fixture {
         }
         Ok(Vec::new())
     }
-    fn running(&mut self, _: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
-        Ok(BTreeSet::from([AppTarget::FilePath(
-            "c:/games/GAME.exe".into(),
-        )
-        .identity()]))
-    }
     fn classify(&self, target: &AppTarget) -> PathAccess {
         if matches!(target, AppTarget::ApplicationId(_)) {
             PathAccess::ApplicationId
@@ -201,9 +195,6 @@ impl DiscoverySources for Collision {
         };
         Ok(vec![app])
     }
-    fn running(&mut self, _: &mut ScanContext) -> Result<BTreeSet<AppIdentity>, ScanError> {
-        Ok(BTreeSet::new())
-    }
     fn classify(&self, _: &AppTarget) -> PathAccess {
         PathAccess::Present
     }
@@ -220,7 +211,7 @@ fn prior_registry_or_shortcut_wins_over_steam_and_folder_duplicate() {
     assert_eq!(result.apps[0].name, "Registry");
 }
 #[test]
-fn source_failure_warnings_authoritative_overlay_and_running() {
+fn source_failure_warnings_authoritative_overlay_without_process_scan() {
     let mut store = MemoryStore::default();
     let target = AppTarget::FilePath("C:/GAMES/game.exe".into());
     store
@@ -244,7 +235,6 @@ fn source_failure_warnings_authoritative_overlay_and_running() {
     assert_eq!(result.apps.len(), 2);
     let game = result.apps.iter().find(|a| a.name == "Game").unwrap();
     assert_eq!(game.target, target);
-    assert!(game.is_running);
     assert_eq!(game.preference.extra_flags["Unknown"], "keep");
     assert_eq!(result.warnings.len(), 2);
     assert!(result.apps.iter().any(|a| a.source == AppSource::Store));
