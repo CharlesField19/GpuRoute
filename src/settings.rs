@@ -101,7 +101,6 @@ pub struct AppSettings {
     pub sparkline_fps: u8,
     pub hardware_accel: bool,
     pub render_gpu: String,
-    pub only_apps: bool,
     pub unknown_fields: Map<String, Value>,
 }
 impl Default for AppSettings {
@@ -119,7 +118,6 @@ impl Default for AppSettings {
             sparkline_fps: 0,
             hardware_accel: true,
             render_gpu: "auto".into(),
-            only_apps: false,
             unknown_fields: Map::new(),
         }
     }
@@ -253,9 +251,6 @@ impl AppSettings {
             json!("auto"),
             text,
         );
-        let only_apps = take(&mut fields, &mut warnings, "only_apps", json!(false), |v| {
-            v.as_bool().map(|b| json!(b))
-        });
         fields.remove("schema_version");
         // All the conversions below follow normalization to the exact JSON type.
         (
@@ -272,7 +267,6 @@ impl AppSettings {
                 sparkline_fps: sparkline_fps.as_u64().unwrap() as u8,
                 hardware_accel: hardware_accel.as_bool().unwrap(),
                 render_gpu: render_gpu.as_str().unwrap().into(),
-                only_apps: only_apps.as_bool().unwrap(),
                 unknown_fields: fields,
             },
             warnings,
@@ -290,7 +284,6 @@ impl AppSettings {
             "ui_scale": self.ui_scale, "font_size": self.font_size, "ui_font": self.ui_font, "mono_font": self.mono_font,
             "window_animation": self.window_animation, "ui_animation": self.ui_animation, "sparkline_fps": self.sparkline_fps,
             "hardware_accel": self.hardware_accel, "render_gpu": self.render_gpu,
-            "only_apps": self.only_apps,
         });
         fields.extend(known.as_object().unwrap().clone());
         Value::Object(fields)
@@ -581,19 +574,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn apps_only_setting_roundtrips_without_losing_unknown_fields() {
+    fn retired_apps_filter_is_inert_and_preserved_as_unknown_configuration() {
         let (settings, warnings) =
             AppSettings::from_json(json!({"only_apps":true,"future":{"keep":[1,"x"]}}));
         assert!(warnings.is_empty());
-        assert!(settings.only_apps);
         let (loaded, warnings) = AppSettings::from_json(settings.to_json());
         assert!(warnings.is_empty());
         assert_eq!(loaded, settings);
         assert_eq!(loaded.unknown_fields["future"], json!({"keep":[1,"x"]}));
-        let (invalid, warnings) = AppSettings::from_json(json!({"only_apps":"true"}));
-        assert!(!invalid.only_apps);
-        assert!(!warnings.is_empty());
-        assert!(!AppSettings::from_json(json!({})).0.only_apps);
+        assert_eq!(loaded.unknown_fields["only_apps"], json!(true));
     }
     // All file operations are confined to newly-created test directories. No
     // environment mutation or production registry/config path lookup occurs.

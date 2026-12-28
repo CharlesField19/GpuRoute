@@ -88,6 +88,109 @@ pub fn style(style: &mut egui::Style) {
     style.spacing.interact_size.y = 28.0;
 }
 
+fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
+    let c = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t.clamp(0.0, 1.0)).round() as u8;
+    Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
+}
+
+/// Paint-only feedback: interaction bounds never grow or move on hover/press.
+fn button_surface(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    selected: bool,
+    filled: bool,
+) -> (Color32, f32) {
+    let duration = ui.style().animation_time;
+    let hover = ui.ctx().animate_bool_with_time(
+        response.id.with("soft-hover"),
+        ui.is_enabled() && (response.hovered() || response.has_focus()),
+        duration,
+    );
+    let press = ui.ctx().animate_bool_with_time(
+        response.id.with("soft-press"),
+        ui.is_enabled() && (response.is_pointer_button_down_on() || response.clicked()),
+        duration * 0.6,
+    );
+    let p = Palette::from_ui(ui);
+    let base = if selected {
+        p.selection
+    } else if filled {
+        p.elevated
+    } else {
+        p.canvas
+    };
+    let lit = if ui.visuals().dark_mode {
+        Color32::from_rgb(46, 51, 53)
+    } else {
+        Color32::from_rgb(226, 237, 240)
+    };
+    let fill = blend(blend(base, lit, hover * 0.8), p.selection, press * 0.65);
+    let outline = blend(
+        fill,
+        if selected || press > 0.0 {
+            CYAN
+        } else {
+            p.muted
+        },
+        if selected {
+            0.5
+        } else {
+            (hover * 0.4 + press * 0.4).min(0.8)
+        },
+    );
+    ui.painter().rect_filled(response.rect, 7.0, fill);
+    ui.painter().rect_stroke(
+        response.rect.shrink(0.5),
+        7.0,
+        Stroke::new(1.0_f32, outline),
+        egui::StrokeKind::Inside,
+    );
+    #[cfg(test)]
+    ui.ctx()
+        .data_mut(|d| d.insert_temp(response.id.with("soft-state"), (hover, press)));
+    (
+        if ui.is_enabled() {
+            blend(
+                p.secondary,
+                p.text,
+                if selected { 1.0 } else { hover.max(press) },
+            )
+        } else {
+            p.muted
+        },
+        press,
+    )
+}
+
+pub fn text_button(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
+    let font = ui
+        .style()
+        .text_styles
+        .get(&egui::TextStyle::Button)
+        .cloned()
+        .unwrap_or_else(|| egui::FontId::proportional(13.0));
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, Color32::PLACEHOLDER);
+    let size = egui::vec2(
+        (galley.size().x + 18.0).min(ui.available_width().max(0.0)),
+        ui.spacing().interact_size.y.max(28.0),
+    );
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let (color, press) = button_surface(ui, &response, selected, false);
+    ui.painter()
+        .with_clip_rect(ui.clip_rect().intersect(rect.shrink(3.0)))
+        .galley(
+            rect.center() - galley.size() * 0.5 + egui::vec2(0.0, 0.7 * press),
+            galley,
+            color,
+        );
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Button, ui.is_enabled(), selected, label)
+    });
+    response
+}
+
 pub fn cell_label(ui: &mut egui::Ui, rect: egui::Rect, label: egui::Label) -> egui::Response {
     ui.scope_builder(
         egui::UiBuilder::new()
@@ -267,15 +370,12 @@ impl Icon {
         }
     }
     pub fn button(self, ui: &mut egui::Ui, label: &str) -> egui::Response {
-        let response = ui.add_sized([32.0, 28.0], egui::Button::new(""));
+        let (_, response) = ui.allocate_exact_size(egui::vec2(32.0, 28.0), egui::Sense::click());
+        let (color, press) = button_surface(ui, &response, false, true);
         self.paint(
             ui.painter(),
-            response.rect,
-            if ui.is_enabled() {
-                Palette::from_ui(ui).secondary
-            } else {
-                Palette::from_ui(ui).muted
-            },
+            response.rect.translate(egui::vec2(0.0, 0.7 * press)),
+            color,
         );
         response.widget_info(|| {
             egui::WidgetInfo::labeled(egui::WidgetType::Button, ui.is_enabled(), label)
@@ -287,6 +387,76 @@ impl Icon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subtle_feedback_interpolates_hover_press_and_respects_animation_off() {
+        let ctx = egui::Context::default();
+        ctx.style_mut(|s| s.animation_time = 0.1);
+        let mut id = egui::Id::NULL;
+        let mut rect = egui::Rect::NOTHING;
+        let mut run = |time, events| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(320.0, 200.0),
+                    )),
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let response = text_button(ui, "All", false);
+                        id = response.id;
+                        rect = response.rect;
+                    });
+                },
+            );
+            (
+                rect,
+                ctx.data(|d| d.get_temp::<(f32, f32)>(id.with("soft-state")))
+                    .unwrap(),
+            )
+        };
+        let (initial, _) = run(0.0, vec![]);
+        run(0.02, vec![egui::Event::PointerMoved(initial.center())]);
+        let (hover_rect, (hover, _)) = run(0.06, vec![]);
+        assert!(
+            hover > 0.0 && hover < 1.0,
+            "hover should interpolate, got {hover}"
+        );
+        assert_eq!(initial, hover_rect);
+        run(
+            0.20,
+            vec![egui::Event::PointerButton {
+                pos: initial.center(),
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        let (pressed_rect, (_, press)) = run(0.23, vec![]);
+        assert!(press > 0.0, "press should have visible feedback");
+        assert_eq!(initial, pressed_rect);
+        ctx.style_mut(|s| s.animation_time = 0.0);
+        let (_, (_, press)) = run(
+            0.30,
+            vec![
+                egui::Event::PointerButton {
+                    pos: initial.center(),
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerMoved(egui::pos2(300.0, 180.0)),
+            ],
+        );
+        // A click can give one press pulse; it must disappear immediately next frame.
+        let _ = press;
+        let (_, state) = run(0.31, vec![]);
+        assert_eq!(state, (0.0, 0.0));
+    }
     #[test]
     fn restoration_palette_is_the_original_not_default_egui() {
         assert_eq!(

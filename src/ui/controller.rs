@@ -209,7 +209,6 @@ impl Controller {
                     Filter::Unassigned => !assigned,
                 };
                 (filter
-                    && (!self.settings.only_apps || !a.is_background_component())
                     && (query.is_empty()
                         || normalize_search(&a.name).contains(&query)
                         || normalize_search(&a.publisher).contains(&query)
@@ -218,47 +217,10 @@ impl Controller {
             })
             .collect();
         self.filter_ms = started.elapsed().as_secs_f64() * 1000.0;
-        // Also covers a rescan changing an entry's classification while the
-        // switch stays enabled: hidden selections must not become bulk targets.
-        if self.settings.only_apps {
-            let hidden: BTreeSet<_> = self
-                .apps
-                .iter()
-                .filter(|a| a.is_background_component())
-                .map(|a| a.target.identity())
-                .collect();
-            self.selected.retain(|key| !hidden.contains(key));
-            if self
-                .focused
-                .as_ref()
-                .is_some_and(|key| hidden.contains(key))
-            {
-                self.focused = None;
-            }
-            if self.anchor.as_ref().is_some_and(|key| hidden.contains(key)) {
-                self.anchor = None;
-            }
-        }
-    }
-    pub fn set_only_apps(&mut self, enabled: bool) -> bool {
-        if self.busy || self.closing || self.settings.only_apps == enabled {
-            return false;
-        }
-        let mut candidate = self.settings.clone();
-        candidate.only_apps = enabled;
-        if !self.save_settings(candidate) {
-            return false;
-        }
-        self.refilter();
-        true
     }
     pub fn display_counts(&self) -> [usize; 4] {
         let mut counts = [0; 4];
-        for app in self
-            .apps
-            .iter()
-            .filter(|a| !self.settings.only_apps || !a.is_background_component())
-        {
+        for app in &self.apps {
             counts[0] += 1;
             match app.preference.mode {
                 PreferenceMode::HighPerformance => counts[1] += 1,
@@ -663,7 +625,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn apps_only_toggle_is_reversible_and_never_changes_preference_records() {
+    fn retired_apps_filter_does_not_hide_entries_or_change_preference_records() {
         let mut c = controller();
         let mut host = AppEntry::new(
             "Host",
@@ -675,23 +637,17 @@ mod tests {
             .store
             .write(&host.target, &host.preference.raw)
             .unwrap();
-        let key = host.target.identity();
         c.apps.push(host);
-        c.selected.insert(key.clone());
-        c.focused = Some(key.clone());
-        c.anchor = Some(key.clone());
+        c.settings
+            .unknown_fields
+            .insert("only_apps".into(), serde_json::json!(true));
         c.refilter();
         let apps = c.apps.clone();
         let stored = c.service.store.enumerate().unwrap();
-        assert!(c.set_only_apps(true));
-        assert_eq!(c.visible.len(), apps.len() - 1);
-        assert_eq!(c.display_counts()[0], apps.len() - 1);
-        assert!(!c.selected.contains(&key));
-        assert!(c.focused.is_none() && c.anchor.is_none());
+        assert_eq!(c.visible.len(), apps.len());
+        assert_eq!(c.display_counts()[0], apps.len());
         c.search = "svchost".into();
         c.refilter();
-        assert!(c.visible.is_empty());
-        assert!(c.set_only_apps(false));
         assert_eq!(c.visible.len(), 1);
         c.filter = Filter::Unassigned;
         c.refilter();
@@ -703,19 +659,6 @@ mod tests {
         assert_eq!(c.service.store.enumerate().unwrap(), stored);
     }
 
-    #[test]
-    fn apps_only_failed_save_keeps_visibility_selection_and_setting() {
-        let mut c = controller();
-        c.select(0, false, false);
-        let visible = c.visible.clone();
-        let selected = c.selected.clone();
-        c.config_failure = true;
-        assert!(!c.set_only_apps(true));
-        assert!(!c.settings.only_apps);
-        assert_eq!(c.visible, visible);
-        assert_eq!(c.selected, selected);
-        assert!(c.error.is_some());
-    }
     fn gpu(id: &str, role: &str) -> GpuAdapter {
         GpuAdapter {
             name: format!("GPU {id}"),

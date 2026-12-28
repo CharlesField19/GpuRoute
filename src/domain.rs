@@ -233,59 +233,6 @@ impl AppEntry {
     pub fn is_assigned(&self) -> bool {
         self.preference.mode != PreferenceMode::Default
     }
-
-    /// Display-only, conservative classification. Positive discovery evidence
-    /// wins over filename heuristics; an unknown executable is not a service.
-    pub fn is_background_component(&self) -> bool {
-        if matches!(
-            self.source,
-            AppSource::Registry
-                | AppSource::Shortcut
-                | AppSource::Steam
-                | AppSource::Store
-                | AppSource::Folder
-        ) {
-            return false;
-        }
-        let AppTarget::FilePath(path) = &self.target else {
-            return false;
-        };
-        let path = path.replace('/', "\\").to_ascii_lowercase();
-        let name = path.rsplit('\\').next().unwrap_or(&path);
-        let system_host = (path.contains("\\windows\\system32\\")
-            || path.contains("\\windows\\syswow64\\"))
-            && matches!(
-                name,
-                "svchost.exe"
-                    | "services.exe"
-                    | "spoolsv.exe"
-                    | "dllhost.exe"
-                    | "wmiprvse.exe"
-                    | "lsass.exe"
-                    | "csrss.exe"
-                    | "smss.exe"
-                    | "wininit.exe"
-                    | "winlogon.exe"
-                    | "audiodg.exe"
-                    | "searchindexer.exe"
-                    | "securityhealthservice.exe"
-            );
-        let helper = matches!(
-            name,
-            "crashpad_handler.exe"
-                | "crashreporter.exe"
-                | "crashhandler.exe"
-                | "notification_helper.exe"
-                | "uninstall.exe"
-                | "uninstaller.exe"
-                | "updater.exe"
-        );
-        let numbered_uninstaller = name
-            .strip_prefix("unins")
-            .and_then(|s| s.strip_suffix(".exe"))
-            .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()));
-        system_host || helper || numbered_uninstaller
-    }
 }
 
 /// Only confirmed missing files on accessible volumes may be auto-cleaned.
@@ -341,53 +288,6 @@ pub fn deduplicate_apps(apps: Vec<AppEntry>) -> (Vec<AppEntry>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn apps_only_classifies_only_known_background_executables() {
-        for path in [
-            r"C:\Windows\System32\svchost.exe",
-            r"C:\Windows\System32\wbem\WmiPrvSE.exe",
-            "C:/Windows/SysWOW64/dllhost.exe",
-            r"D:\Tools\crashpad_handler.exe",
-            r"D:\Tools\unins000.exe",
-            r"D:\Tools\updater.exe",
-        ] {
-            let mut app = AppEntry::new("Entry", AppTarget::FilePath(path.into()));
-            app.source = AppSource::GraphicsPreference;
-            assert!(app.is_background_component(), "{path}");
-        }
-    }
-
-    #[test]
-    fn apps_only_keeps_unknown_programs_and_positive_application_evidence() {
-        for path in [
-            r"D:\Tools\service.exe",
-            r"D:\Tools\service-editor.exe",
-            r"D:\Tools\svchost.exe",
-            r"C:\Windows\System32\notepad.exe",
-            r"C:\Windows\explorer.exe",
-            r"D:\Tools\update.exe",
-            r"D:\Tools\my-crashreporter-editor.exe",
-        ] {
-            let mut app = AppEntry::new("Service Pack Editor", AppTarget::FilePath(path.into()));
-            app.source = AppSource::GraphicsPreference;
-            assert!(!app.is_background_component(), "{path}");
-        }
-        for source in [
-            AppSource::Registry,
-            AppSource::Shortcut,
-            AppSource::Steam,
-            AppSource::Folder,
-            AppSource::Store,
-        ] {
-            let mut app = AppEntry::new(
-                "User-facing tool",
-                AppTarget::FilePath(r"D:\Tools\updater.exe".into()),
-            );
-            app.source = source;
-            assert!(!app.is_background_component());
-        }
-    }
 
     #[test]
     fn preference_modes_flags_and_legacy() {

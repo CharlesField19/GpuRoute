@@ -688,17 +688,10 @@ impl Application {
         let (strip, _) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), egui::Sense::hover());
         let tools_width = 4.0 * 32.0 + 3.0 * 8.0;
-        let toggle_right = (strip.right() - tools_width - 8.0).max(strip.left());
-        let toggle_width =
-            (if zh { 108.0_f32 } else { 112.0_f32 }).min(toggle_right - strip.left());
-        let toggle_rect = egui::Rect::from_min_size(
-            egui::pos2(toggle_right - toggle_width, strip.top() + 1.0),
-            egui::vec2(toggle_width, 28.0),
-        );
         let filter_rect = egui::Rect::from_min_max(
-            strip.min,
+            strip.min + egui::vec2(6.0, 1.0),
             egui::pos2(
-                (toggle_rect.left() - 8.0).max(strip.left()),
+                (strip.right() - tools_width - 8.0).max(strip.left() + 6.0),
                 strip.top() + 30.0,
             ),
         );
@@ -718,7 +711,8 @@ impl Application {
             (Filter::Assigned, "已指定", "Assigned"),
             (Filter::Unassigned, "未指定", "Unassigned"),
         ] {
-            let response = filters.selectable_label(self.c.filter == filter, text(zh, ch, en));
+            let response =
+                presentation::text_button(&mut filters, &text(zh, ch, en), self.c.filter == filter);
             #[cfg(test)]
             self.header_probes.push(response.rect);
             if response.clicked() {
@@ -726,26 +720,6 @@ impl Application {
                 self.c.refilter();
             }
         }
-        let mut toggle_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt("apps-only-toggle")
-                .max_rect(toggle_rect)
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        toggle_ui.set_clip_rect(toggle_ui.clip_rect().intersect(toggle_rect));
-        if !search_enabled {
-            toggle_ui.disable();
-        }
-        let toggle = toggle_ui.selectable_label(
-            self.c.settings.only_apps,
-            text(zh, "仅显示应用", "Apps only"),
-        );
-        #[cfg(test)]
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("apps-only-toggle"), toggle.rect));
-        if toggle.clicked() && self.c.set_only_apps(!self.c.settings.only_apps) {
-            self.scroll_to = Some(0);
-        }
-        toggle.on_hover_text(text(zh,"只隐藏明确的后台组件；不确定项保留，不删除偏好或停止服务。","Hide only recognized background components; keep uncertain entries. Never deletes preferences or stops services."));
         for (i, icon, label) in [
             (0, Icon::Refresh, text(zh, "刷新 · F5", "Refresh · F5")),
             (1, Icon::Folder, text(zh, "添加目录", "Add folder")),
@@ -1257,10 +1231,8 @@ impl Application {
         let mut candidate = ctx
             .data(|d| d.get_temp::<AppSettings>(egui::Id::new("settings-edit")))
             .unwrap_or_else(|| self.c.settings.clone());
-        // A retained failed settings edit must not undo the separate list toggle.
-        candidate.only_apps = self.c.settings.only_apps;
         ui.add_space(16.0);
-        if ui.button(text(zh, "返回", "Back")).clicked() {
+        if presentation::text_button(ui, &text(zh, "返回", "Back"), false).clicked() {
             self.settings_page = false;
         }
         ui.add_space(8.0);
@@ -1836,6 +1808,17 @@ impl Application {
                     }
                 });
         }
+        // A very small luminance fade, not a moving or cross-clickable old page.
+        let page_progress = ctx.animate_bool_with_time(
+            egui::Id::new("settings-page-feedback"),
+            self.settings_page,
+            ctx.style().animation_time,
+        );
+        let page_opacity = if self.settings_page {
+            0.92 + 0.08 * page_progress
+        } else {
+            1.0 - 0.08 * page_progress
+        };
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::NONE
@@ -1848,6 +1831,7 @@ impl Application {
                     }),
             )
             .show(ctx, |ui| {
+                ui.set_opacity(page_opacity);
                 ui.add_enabled_ui(!self.c.closing && !self.c.busy, |ui| {
                     if self.settings_page {
                         ui.add_enabled_ui(!self.background_blocked(), |ui| {
@@ -2621,17 +2605,40 @@ mod tests {
     }
 
     #[test]
-    fn apps_only_toggle_sits_before_refresh_and_filters_on_click() {
+    fn subtle_feedback_page_transition_settles_without_idle_repaint_loop() {
         let ctx = egui::Context::default();
         let mut app = fixture();
-        let mut host = AppEntry::new(
-            "Host",
-            AppTarget::FilePath(r"C:\Windows\System32\svchost.exe".into()),
-        );
-        host.source = AppSource::GraphicsPreference;
-        app.c.apps.push(host);
-        app.c.refilter();
-        let before = app.c.apps.clone();
+        app.c.settings.ui_animation = "on".into();
+        app.apply_settings(&ctx);
+        for (page, base) in [(false, 0.0), (true, 1.0), (false, 2.0)] {
+            app.settings_page = page;
+            for frame in 0..8 {
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(800.0, 600.0),
+                        )),
+                        time: Some(base + frame as f64 * 0.05),
+                        ..Default::default()
+                    },
+                    |ctx| app.update_frame(ctx, None),
+                );
+                if frame == 7 {
+                    assert!(
+                        output.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+                            > Duration::from_millis(16),
+                        "page animation must settle"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn subtle_feedback_filters_are_inset_and_apps_switch_is_removed() {
+        let ctx = egui::Context::default();
+        let mut app = fixture();
         let run = |app: &mut Application, events| {
             ctx.run(
                 egui::RawInput {
@@ -2647,35 +2654,36 @@ mod tests {
         };
         run(&mut app, vec![]);
         run(&mut app, vec![]);
-        let toggle = ctx
-            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("apps-only-toggle")))
+        let all = app.header_probes[0];
+        assert!(
+            all.left() >= 22.0,
+            "filter hover must stay inset from the content edge"
+        );
+        let output = run(&mut app, vec![egui::Event::PointerMoved(all.center())]);
+        assert_eq!(
+            app.header_probes[0], all,
+            "hover must not change hit geometry"
+        );
+        for shape in &output.shapes {
+            if let egui::Shape::Text(t) = &shape.shape {
+                assert!(!["Apps only", "仅显示应用"].contains(&t.galley.job.text.as_str()));
+            }
+        }
+        let settings = ctx
+            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("legacy-tool", 3))))
             .unwrap();
-        let refresh = ctx
-            .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(("legacy-tool", 0))))
-            .unwrap();
-        assert!(toggle.right() < refresh.left());
-        assert!((toggle.center().y - refresh.center().y).abs() < 4.0);
         run(
             &mut app,
-            pointer(toggle.center(), egui::PointerButton::Primary, true),
+            pointer(settings.center(), egui::PointerButton::Primary, true),
         );
         run(
             &mut app,
-            pointer(toggle.center(), egui::PointerButton::Primary, false),
+            pointer(settings.center(), egui::PointerButton::Primary, false),
         );
-        assert!(app.c.settings.only_apps);
-        assert_eq!(app.c.visible.len(), before.len() - 1);
-        assert_eq!(app.c.apps, before);
-        run(
-            &mut app,
-            pointer(toggle.center(), egui::PointerButton::Primary, true),
+        assert!(
+            app.settings_page,
+            "settings still opens on one normal click"
         );
-        run(
-            &mut app,
-            pointer(toggle.center(), egui::PointerButton::Primary, false),
-        );
-        assert!(!app.c.settings.only_apps);
-        assert_eq!(app.c.visible.len(), before.len());
     }
 
     #[test]

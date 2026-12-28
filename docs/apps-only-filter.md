@@ -1,5 +1,7 @@
 # 仅显示应用（2026-12-28）
 
+> 历史记录：用户随后要求移除此功能，现已撤回，见 `docs/interaction-feedback.md`。下文描述的是已保留的旧候选包，不代表当前功能。
+
 ## 行为
 
 - 主页面刷新按钮左侧新增“仅显示应用 / Apps only”，默认关闭，用户切换后按现有配置事务保存；失败保留原状态。旧配置不因此触发启动写入。
@@ -14,3 +16,11 @@
 `cargo test --locked --all-targets apps_only_` 仅执行匹配的 6 条测试，均通过：两条分类、一条配置往返、一条过滤可逆及偏好不变、一条配置失败回滚、一条按钮位置与点击。
 
 未运行全量测试、性能矩阵、真实偏好写入或安装器。当前运行的软件不替换、不关闭。
+
+## 本地交付
+
+- 源码：`65f5951`；Release 编译及 staged/ZIP 少量冒烟通过，已查看默认窗口截图，开关位于刷新键左侧。
+- Setup：`artifacts/apps-only-candidate/GpuRoute-v1.1.1-Setup.exe`，5,028,034 bytes；未签名、未执行、未发布。
+- EXE SHA256：`06943F3630F8695E5F207D021071E58B25C65A7A7247A06996266A6B78F8813B`。
+- Setup SHA256：`05C850428C3008417726D866DF2E8E9F6FD0E613EC2957A43671003902119C96`。
+- 精确运行集合及编译记录：`artifacts/apps-only-candidate/installer-compile.json`；截图：`artifacts/apps-only-candidate/staged-smoke/application.png`。
